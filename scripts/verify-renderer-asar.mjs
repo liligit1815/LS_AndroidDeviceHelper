@@ -126,6 +126,8 @@ export const REQUIRED_SHUTDOWN_MARKERS = Object.freeze([
   "closeAllDesktopNotifications",
   "closeAllNotifications(desktopNotifications)",
   "removeAllListeners?.(\"click\")",
+  "showTrackedNotification",
+  "通知实例不可显示",
 ]);
 
 export const REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS = Object.freeze([

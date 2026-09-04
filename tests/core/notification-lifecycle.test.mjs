@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closeAllNotifications, closeNotification, forgetNotification } from "../../desktop/core/notification-lifecycle.mjs";
+import { closeAllNotifications, closeNotification, forgetNotification, showTrackedNotification } from "../../desktop/core/notification-lifecycle.mjs";
 
 test("clearing a notification disables its click handler before closing it", () => {
   const calls = [];
@@ -38,5 +38,20 @@ test("a delayed close event from a replaced notification cannot forget the repla
   assert.equal(forgetNotification(notifications, "notice-1", previous), false);
   assert.equal(notifications.get("notice-1"), replacement);
   assert.equal(forgetNotification(notifications, "notice-1", replacement), true);
+  assert.equal(notifications.size, 0);
+});
+
+test("a notification that fails to show is rolled back from the registry", () => {
+  const calls = [];
+  const notifications = new Map();
+  const failure = new Error("notifications unavailable");
+  const notification = {
+    show() { calls.push("show"); throw failure; },
+    removeAllListeners(event) { calls.push(`remove:${event}`); },
+    close() { calls.push("close"); },
+  };
+
+  assert.throws(() => showTrackedNotification(notifications, "notice-1", notification), (error) => error === failure);
+  assert.deepEqual(calls, ["show", "remove:click", "close"]);
   assert.equal(notifications.size, 0);
 });

@@ -10,7 +10,7 @@ import { authorizeAdbEdlEntry } from "./core/edl-entry-policy.mjs";
 import { assertRiskConsent, clearRiskConsent, confirmRiskConsent, readRiskConsent } from "./core/risk-consent-policy.mjs";
 import { WindowsDriverService } from "./core/windows-driver-service.mjs";
 import { WindowsUsbDiagnosticsService } from "./core/windows-usb-diagnostics.mjs";
-import { closeAllNotifications, closeNotification, forgetNotification } from "./core/notification-lifecycle.mjs";
+import { closeAllNotifications, closeNotification, forgetNotification, showTrackedNotification } from "./core/notification-lifecycle.mjs";
 import { requireSerial } from "./core/validators.mjs";
 import { openUbuntuTerminal } from "./core/linux-terminal.mjs";
 
@@ -163,8 +163,7 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
       window?.webContents.send("notification:open-result", { id: notificationId, result });
     });
     notification.on("close", () => forgetNotification(desktopNotifications, notificationId, notification));
-    desktopNotifications.set(notificationId, notification);
-    notification.show();
+    showTrackedNotification(desktopNotifications, notificationId, notification);
     return { id: notificationId };
   });
   register(ipcMain, "system:clear-notification", async ({ id }) => {

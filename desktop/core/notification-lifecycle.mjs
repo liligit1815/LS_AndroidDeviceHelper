@@ -30,6 +30,20 @@ export function forgetNotification(store, id, notification) {
   return notifications.delete(key);
 }
 
+export function showTrackedNotification(store, id, notification) {
+  const notifications = requireNotificationStore(store);
+  const key = String(id || "");
+  if (!notification || typeof notification.show !== "function") throw new TypeError("通知实例不可显示");
+  notifications.set(key, notification);
+  try {
+    notification.show();
+    return true;
+  } catch (error) {
+    closeNotification(notifications, key);
+    throw error;
+  }
+}
+
 export function closeAllNotifications(store) {
   const notifications = requireNotificationStore(store);
   const results = [...notifications.keys()].map((id) => ({ id, ...closeNotification(notifications, id) }));

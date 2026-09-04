@@ -612,4 +612,11 @@
 - The complete Node + Sites and packaged-release suite passes 276/276; full `npm audit`, including development dependencies, reports zero vulnerabilities. The rebuilt Ubuntu package again passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and four-tool smoke; USB remains unavailable to the WSL distribution.
 - Final Windows SHA-256 is `0e415b2f5cd98e7aab09c0f6d0a4c8b8d5b8ff8f5648b2ee39ea8c9f88edd25f` (171,540,105 bytes). Final Ubuntu SHA-256 is `2a4acf0b65261f5b8bef002e2e51a11bb38e02b2b4d23f0acf83c89155dd018f` (173,705,172 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Atomic notification display rollback
+
+- Desktop notifications are now registered before display and rolled back atomically if the operating system rejects `show()`. The failed instance loses its click handler, is closed, and is removed from the registry before the error returns to the renderer.
+- This prevents an unavailable notification service from leaving an invisible retained entry that would distort later replacement, result clearing, or tray-exit cleanup.
+- The complete Node + Sites and packaged-release suite passes 277/277; full `npm audit`, including development dependencies, reports zero vulnerabilities. The final Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 desktop, single-instance and four-tool smoke; USB remains unavailable to the WSL distribution.
+- Final Windows SHA-256 is `9ffdbe2afa9a1bba3fe2f22971eea0abe4615b7e815166bd7d6241c833eefa6a` (171,540,138 bytes). Final Ubuntu SHA-256 is `08c6f997c529f9a2cc6df1a6df2f15b300938d4a38a30c03f311ed9b64a0b08b` (173,711,610 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 passed
