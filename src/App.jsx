@@ -2442,10 +2442,11 @@ export function App() {
       setEdlBuildPostAction("");
       setModal(null);
       setTask(null);
+      const programmerRejected = error?.code === "EDL_PROGRAMMER_REJECTED_BY_TARGET";
       const failure = formatTaskError(error);
       const detail = /长按电源键/.test(failure) ? failure : `${failure}\n本次 9008 任务已结束，禁止继续读写；请手动长按电源键重启设备。`;
-      setResult({ title: "9008 硬件复核失败", detail, kind: "9008 硬件复核", tone: "warning", deviceName: resultTarget.deviceName, edlHardwareCandidate: buildEdlHardwareCandidate({ modelCode: error?.modelCode || model.code, facts: error?.facts }) });
-      showToast(error.message || "Sahara / Firehose 复核失败，请手动长按电源键重启", "warning");
+      setResult({ title: programmerRejected ? "Programmer 被目标设备拒绝" : "9008 硬件复核失败", detail, kind: "9008 硬件复核", tone: "warning", deviceName: resultTarget.deviceName, edlHardwareCandidate: buildEdlHardwareCandidate({ modelCode: error?.modelCode || model.code, facts: error?.facts }) });
+      showToast(programmerRejected ? "Programmer 不兼容或无效，本次任务已结束" : error.message || "Sahara / Firehose 复核失败，请手动长按电源键重启", "warning");
     } finally {
       edlOperationExecutionRef.current = false;
     }

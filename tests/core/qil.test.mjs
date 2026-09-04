@@ -18,6 +18,7 @@ import {
   inspectQfilPackage,
   inspectAndroidImage,
   isWslRuntime,
+  isProgrammerRejectedByTarget,
   loadSupportedModels,
   mapLogicalSuperPartitions,
   markBackupReady,
@@ -53,6 +54,15 @@ test("QIL host compatibility adds the required ZLP override only for WSL device 
   assert.deepEqual(withQilHostCompatibility(["--devices"], { wsl: true }), ["--devices"]);
   assert.deepEqual(withQilHostCompatibility(["--send-image", "--zlp-aware-host=false"], { wsl: true }), ["--send-image", "--zlp-aware-host=false"]);
   assert.deepEqual(withQilHostCompatibility(["--send-image"], { wsl: false }), ["--send-image"]);
+});
+
+test("QIL recognizes only the target-originated Sahara reset as a rejected Programmer", () => {
+  assert.equal(isProgrammerRejectedByTarget({
+    stderr: "Specified device programmer file: 'prog_firehose_ddr.elf' is invalid. A Sahara reset signal was received from the target device, indicating a failure during the programming process.",
+  }), true);
+  assert.equal(isProgrammerRejectedByTarget({ message: "Device has entered an invalid EDL state due to the download of incorrect images" }), true);
+  assert.equal(isProgrammerRejectedByTarget({ stderr: "Timed out waiting for Firehose response" }), false);
+  assert.equal(isProgrammerRejectedByTarget({ stderr: "Programmer file was not found" }), false);
 });
 
 test("QIL read operations normalize the P636A01 eMMC label before invoking the CLI", async () => {
@@ -363,6 +373,34 @@ test("a failed probe reports the observed EDL Chip ID without treating it as a F
       && error.facts.chipId === null
       && error.facts.storageType === "UFS",
   );
+});
+
+test("a target-rejected Programmer ends Sahara without issuing a Firehose authorization", async () => {
+  const toolRoot = path.resolve(testDirectory, "../../tool");
+  const service = new QilService({
+    executable: path.join(toolRoot, "linux-x64/qil/qil"),
+    toolRoot,
+    catalogPath,
+    programmerCandidatesPath: path.resolve(testDirectory, "../../desktop/config/programmer-candidates.json"),
+    coordinator: new TaskCoordinator(),
+    logDirectory: null,
+    runner: async () => {
+      const error = new Error("QIL Sahara transfer failed");
+      error.stderr = "Specified device programmer file: 'xbl_s_devprg_ns.melf' is invalid. A Sahara reset signal was received from the target device, indicating a failure during the programming process.";
+      error.exitCode = 1;
+      throw error;
+    },
+  });
+  await assert.rejects(
+    service.probe({ deviceId: "edl-rejected", modelCode: "NX809J", discoveryFacts: { chipId: "0x294" } }),
+    (error) => error.code === "EDL_PROGRAMMER_REJECTED_BY_TARGET"
+      && error.modelCode === "NX809J"
+      && error.facts.edlChipId === "0x294"
+      && /无法在此状态下继续进入 Firehose/.test(error.message)
+      && /QIL Sahara transfer failed/.test(error.message)
+      && /Specified device programmer file/.test(error.stderr),
+  );
+  assert.equal(service.verificationTokens.size, 0);
 });
 
 test("a mismatched gold-tier board identity cannot be overridden by a matching chip id", () => {

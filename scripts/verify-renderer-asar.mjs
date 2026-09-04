@@ -49,6 +49,8 @@ export const REQUIRED_RENDERER_MARKERS = Object.freeze([
   "candidate-only",
   "不会自动应用，也不会授予当前设备读写权限",
   "不完整目录未能立即删除，将在下次启动时重试",
+  "Programmer 被目标设备拒绝",
+  "Programmer 不兼容或无效，本次任务已结束",
 ]);
 
 export const REQUIRED_TASK_ERROR_MARKERS = Object.freeze([
@@ -176,6 +178,8 @@ export const REQUIRED_QIL_RUNTIME_MARKERS = Object.freeze([
   "edl-chip-id+firehose-storage",
   "FIREHOSE_HARDWARE_RULE_MISSING",
   "error.facts = { edlChipId: discoveryFacts?.edlChipId ?? discoveryFacts?.chipId ?? null }",
+  "EDL_PROGRAMMER_REJECTED_BY_TARGET",
+  "无法在此状态下继续进入 Firehose",
 ]);
 
 export const REQUIRED_FIXED_RECOVERY_ASSET_MARKERS = Object.freeze([

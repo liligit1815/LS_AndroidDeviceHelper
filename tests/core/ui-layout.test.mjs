@@ -304,6 +304,9 @@ test("every 9008 probe failure ends the task with the manual power-restart instr
   const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
   assert.match(source, /本次 9008 任务已结束，禁止继续读写；请手动长按电源键重启设备/);
   assert.match(source, /\/长按电源键\/\.test\(failure\)/);
+  assert.match(source, /error\?\.code === "EDL_PROGRAMMER_REJECTED_BY_TARGET"/);
+  assert.match(source, /Programmer 被目标设备拒绝/);
+  assert.match(source, /Programmer 不兼容或无效，本次任务已结束/);
 });
 
 test("primary navigation and device switching reset the scrollable workspace to its heading", async () => {

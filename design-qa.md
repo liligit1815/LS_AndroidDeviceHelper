@@ -581,4 +581,12 @@
 
 ## Final result
 
+## Target-rejected Programmer classification and final Ubuntu 26.04 WSL2 release
+
+- Qualcomm QIL 1.2.4 source defines `Specified device programmer file ... is invalid` together with a target-originated Sahara reset as a fatal end-of-image-transfer failure. The service now recognizes only that exact rejection family and assigns `EDL_PROGRAMMER_REJECTED_BY_TARGET`; generic timeouts and missing files are not misclassified.
+- A rejected Programmer cannot produce a Firehose authorization token. The task result states that the target rejected the Programmer, ends the 9008 session, disables all read/write paths and instructs the user to long-press power to restart. No risk-confirmation override is exposed because the protocol has already been reset by the target.
+- Both final packaged applications are required to contain the backend status marker and the dedicated user-facing result. The complete Node + Sites and packaged-release suite passes 270/270; full `npm audit`, including development dependencies, reports zero vulnerabilities.
+- The final Ubuntu package passed the user-approved WSL2 `Ubuntu-26.04` environment on Ubuntu 26.04.1 LTS x64: the desktop process remained alive for 15 seconds, a second launch reused the primary instance, and ADB 37.0.1, Fastboot 37.0.1, scrcpy 4.1 and QIL all ran without missing libraries. Isolated read-only ADB/Fastboot/QIL discovery returned zero devices because USB is not passed through; no test-owned server, QIL process or temporary extraction directory remained.
+- Final Windows SHA-256 is `89c146212c18d00100fcc4b09dcdd01887dbd4e5fb319f89e8ebde9c482f5046` (171,539,413 bytes). Final Ubuntu SHA-256 is `b35df065a086887ed088b996dff521a0ee19bc123147928a2a4cf591708657f2` (173,692,406 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 passed

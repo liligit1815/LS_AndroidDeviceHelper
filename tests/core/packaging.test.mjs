@@ -127,6 +127,8 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     "已检测到完整分区后缀，槽位选择已禁用",
     "逻辑槽位",
     "不完整目录未能立即删除，将在下次启动时重试",
+    "Programmer 被目标设备拒绝",
+    "Programmer 不兼容或无效，本次任务已结束",
   ]) assert.ok(REQUIRED_RENDERER_MARKERS.includes(marker), marker);
   for (const marker of ["SCRCPY_FIRST_FRAME_TIMEOUT", "Texture:"]) {
     assert.ok(REQUIRED_DESKTOP_MARKERS.includes(marker), marker);
@@ -146,7 +148,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
   for (const marker of ["verifyBackupPayloads", "BACKUP_VERIFY_FAILED", "backupVerifier", "requireUniqueBackupFilenames", "BACKUP_FILENAME_CONFLICT", "cleanupIncompleteBackups", "BACKUP_OWNERSHIP_MARKER", "markerFinalDirectory", "incomplete-backups.json", "requireNonOverlappingSuperBackupSelection", "BACKUP_SUPER_DUPLICATE_SELECTION", "attachBackupCleanupResult"]) {
     assert.ok(REQUIRED_QIL_BACKUP_VERIFY_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["lsadh-qil-run-", "TMPDIR", "maxRetries: 3", "return parseQilDevices(`${result.stdout ?? \"\"}\\n${result.stderr ?? \"\"}`);", "model.firehoseMatch?.chipIds", "model.firehoseMatch?.edlChipIds", "edlChipId: discoveryFacts?.edlChipId ?? discoveryFacts?.chipId ?? null", "edl-chip-id+firehose-storage", "FIREHOSE_HARDWARE_RULE_MISSING"]) {
+  for (const marker of ["lsadh-qil-run-", "TMPDIR", "maxRetries: 3", "return parseQilDevices(`${result.stdout ?? \"\"}\\n${result.stderr ?? \"\"}`);", "model.firehoseMatch?.chipIds", "model.firehoseMatch?.edlChipIds", "edlChipId: discoveryFacts?.edlChipId ?? discoveryFacts?.chipId ?? null", "edl-chip-id+firehose-storage", "FIREHOSE_HARDWARE_RULE_MISSING", "EDL_PROGRAMMER_REJECTED_BY_TARGET", "无法在此状态下继续进入 Firehose"]) {
     assert.ok(REQUIRED_QIL_RUNTIME_MARKERS.includes(marker), marker);
   }
   for (const marker of ["EDL_PACKAGE_SESSION_TERMINATED", "EDL_PACKAGE_PRODUCT_UNKNOWN", "EDL_PRODUCT_MISMATCH", "本次 9008 会话已结束"]) {

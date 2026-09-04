@@ -274,6 +274,14 @@ export function extractFirehoseFacts(output) {
   };
 }
 
+export function isProgrammerRejectedByTarget(error) {
+  const text = [error?.message, error?.output, error?.stdout, error?.stderr]
+    .filter(Boolean)
+    .join("\n");
+  return /Specified device programmer file:[\s\S]{0,1024}?is invalid\.[\s\S]{0,1024}?Sahara reset signal was received from the target device/i.test(text)
+    || /Device has entered an invalid EDL state due to the download of incorrect images/i.test(text);
+}
+
 function readUInt64LE(buffer, offset) {
   const value = buffer.readBigUInt64LE(offset);
   if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("GPT 扇区值超过 JavaScript 安全整数范围");
@@ -1521,7 +1529,19 @@ export class QilService {
       "--reset=false",
       "--verbose",
     ];
-    const result = await this.execute(args, { timeoutMs: 120_000 });
+    let result;
+    try {
+      result = await this.execute(args, { timeoutMs: 120_000 });
+    } catch (error) {
+      if (isProgrammerRejectedByTarget(error)) {
+        const originalMessage = String(error.message || "QIL 未提供详细原因").trim();
+        error.code = "EDL_PROGRAMMER_REJECTED_BY_TARGET";
+        error.message = `Programmer 与目标硬件不兼容或文件无效，目标设备已在 Sahara 阶段拒绝并复位协议。QIL 1.2.4 无法在此状态下继续进入 Firehose；本次任务已结束，禁止任何读写，请手动长按电源键重启。原始错误：${originalMessage}`;
+        error.modelCode = model.code;
+        error.facts = { edlChipId: discoveryFacts?.edlChipId ?? discoveryFacts?.chipId ?? null };
+      }
+      throw error;
+    }
     const output = `${result.stdout}\n${result.stderr}`;
     const facts = {
       ...extractFirehoseFacts(output),
