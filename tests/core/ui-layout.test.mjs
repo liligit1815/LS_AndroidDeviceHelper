@@ -441,7 +441,8 @@ test("favorite wireless reconnect reports failures without closing or double-sub
   assert.match(source, /const \[reconnectingEndpoint, setReconnectingEndpoint\] = useState\(""\)/);
   assert.match(source, /await onReconnect\(favorite\)/);
   assert.match(source, /setError\(reconnectError\.message \|\| "重新连接失败"\)/);
-  assert.match(source, /disabled=\{Boolean\(reconnectingEndpoint\)\}/);
+  assert.match(source, /const wirelessBusy = working \|\| Boolean\(reconnectingEndpoint\)/);
+  assert.match(source, /disabled=\{wirelessBusy\}/);
 });
 
 test("an offline ADB device exposes manual recovery without inventing an automatic persistence threshold", async () => {
@@ -516,13 +517,70 @@ test("mode changes, projection, and ADB recovery reject repeated confirmation cl
 
 test("direct Fastboot and 9008 execution paths have synchronous re-entry guards", async () => {
   const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
-  for (const refName of ["fastbootFlashExecutionRef", "edlPartitionFlashExecutionRef", "edlBuildExecutionRef"]) {
-    assert.match(source, new RegExp(`const ${refName} = useRef\\(false\\)`));
-    assert.match(source, new RegExp(`if \\(${refName}\\.current\\) return`));
-    assert.match(source, new RegExp(`${refName}\\.current = true`));
-    assert.match(source, new RegExp(`${refName}\\.current = false`));
-  }
+  assert.match(source, /const fastbootFlashExecutionRef = useRef\(false\)/);
+  assert.match(source, /if \(fastbootFlashExecutionRef\.current\) return/);
+  assert.match(source, /fastbootFlashExecutionRef\.current = true/);
+  assert.match(source, /fastbootFlashExecutionRef\.current = false/);
   assert.match(source, /setModal\("fastboot-flash-warning"\);\s*fastbootFlashExecutionRef\.current = false;\s*return/);
+
+  assert.match(source, /const edlOperationExecutionRef = useRef\(false\)/);
+  assert.equal(source.match(/if \(edlOperationExecutionRef\.current\) return/g)?.length, 5);
+  assert.equal(source.match(/edlOperationExecutionRef\.current = true/g)?.length, 5);
+  assert.ok((source.match(/edlOperationExecutionRef\.current = false/g)?.length || 0) >= 5);
+});
+
+test("Fastboot workspace disables flash and reboot controls as one device-level operation", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  const workspace = source.slice(source.indexOf("function FastbootWorkspace"), source.indexOf("function formatPartitionSize"));
+  assert.match(workspace, /const operationRef = useRef\(""\)/);
+  assert.match(workspace, /const busy = working \|\| Boolean\(rebooting\)/);
+  assert.match(workspace, /if \(operationRef\.current\) return/g);
+  assert.match(workspace, /disabled=\{!connected \|\| busy\}/);
+  assert.match(workspace, /disabled=\{!connected \|\| !imagePath[\s\S]*?\|\| busy\}/);
+  assert.match(workspace, /disabled=\{explicitSlot \|\| busy\}/);
+});
+
+test("9008 workspace and execution layer expose one shared busy boundary", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  const workspace = source.slice(source.indexOf("function EdlWorkspace"), source.indexOf("function ModuleWorkspace"));
+  assert.match(workspace, /const edlBusy = scanLoading \|\| backupRunning \|\| flashRunning \|\| buildRunning/);
+  assert.ok((workspace.match(/disabled=\{edlBusy\}/g)?.length || 0) >= 6);
+  assert.ok((workspace.match(/recoveryBlocked \|\| edlBusy/g)?.length || 0) >= 3);
+  assert.match(workspace, /disabled=\{counts\.selected === 0 \|\| edlBusy\}/);
+  assert.match(workspace, /disabled=\{buildInspection\?\.status !== "ready" \|\| !buildPostAction \|\| edlBusy\}/);
+  assert.match(workspace, /if \(edlBusy \|\| !partition\.backup\?\.mutable\) return/);
+});
+
+test("remaining asynchronous choice dialogs reject re-entry while a choice is running", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  for (const [start, end] of [
+    ["function ToolMigrationModal", "function EdlProbeModal"],
+    ["function EdlProbeModal", "function FastbootWorkspace"],
+    ["function FilePushConflictModal", "function MirrorModal"],
+    ["function MirrorControlModal", "function WirelessModal"],
+    ["function WirelessModal", "function AdbConflictModal"],
+  ]) {
+    const modalSource = source.slice(source.indexOf(start), source.indexOf(end));
+    assert.match(modalSource, /const workingRef = useRef\(false\)/);
+    assert.match(modalSource, /if \(workingRef\.current\) return/);
+    assert.match(modalSource, /workingRef\.current = true/);
+    assert.match(modalSource, /workingRef\.current = false/);
+  }
+  for (const [start, end] of [
+    ["function FirstUseGuideModal", "function RiskConsentModal"],
+    ["function RiskConsentModal", "function TaskResultModal"],
+  ]) {
+    const modalSource = source.slice(source.indexOf(start), source.indexOf(end));
+    assert.match(modalSource, /const submittingRef = useRef\(false\)/);
+    assert.match(modalSource, /if \(submittingRef\.current/);
+    assert.match(modalSource, /正在保存…/);
+  }
+  const driverDialog = source.slice(source.indexOf("function DriverCommandModal"), source.indexOf("function ReadOnlyToolRootModal"));
+  assert.match(driverDialog, /const workingRef = useRef\(false\)/);
+  assert.match(driverDialog, /正在打开…/);
+  const toolRootDialog = source.slice(source.indexOf("function ReadOnlyToolRootModal"), source.indexOf("function ToolMigrationModal"));
+  assert.match(toolRootDialog, /const choosingRef = useRef\(false\)/);
+  assert.match(toolRootDialog, /正在读取目录…/);
 });
 
 test("mirror sessions are tracked per device and expose all required system controls", async () => {
@@ -596,7 +654,7 @@ test("9008 startup surfaces incomplete-backup cleanup and ownership failures", a
   assert.match(source, /因所有权无法核验而未处理/);
   assert.match(source, /9008 备份恢复检查已阻断/);
   assert.match(source, /为保护现有文件，9008 读写入口保持禁用/);
-  assert.match(source, /disabled=\{recoveryBlocked\}/);
+  assert.match(source, /disabled=\{recoveryBlocked \|\| edlBusy\}/);
   assert.match(preload, /backupRecoveryStatus: \(\) => invoke\("edl:backup-recovery-status"\)/);
   assert.match(ipc, /"edl:backup-recovery-status"/);
 });

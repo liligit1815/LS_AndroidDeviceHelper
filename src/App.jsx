@@ -692,9 +692,22 @@ function SettingsWorkspace({ content, onBack, theme, onTheme, systemInfo, toolSt
 
 function FirstUseGuideModal({ onComplete, onExit }) {
   const [stepIndex, setStepIndex] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const step = ONBOARDING_STEPS[stepIndex];
   const StepIcon = step.icon;
   const isLastStep = stepIndex === ONBOARDING_STEPS.length - 1;
+  const complete = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onComplete();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
     <div className="modal-backdrop onboarding-backdrop" role="presentation">
       <section className="modal onboarding-modal" role="dialog" aria-modal="true" aria-label="首次使用引导" style={{ "--modal-width": "760px" }}>
@@ -722,10 +735,10 @@ function FirstUseGuideModal({ onComplete, onExit }) {
         </div>
 
         <footer className="modal-actions onboarding-actions">
-          <button type="button" className="button-quiet onboarding-exit" onClick={onExit}>退出应用</button>
-          <button type="button" className="button-quiet" disabled={stepIndex === 0} onClick={() => setStepIndex((current) => Math.max(0, current - 1))}><IconChevronLeft size={16} />上一步</button>
+          <button type="button" className="button-quiet onboarding-exit" disabled={submitting} onClick={onExit}>退出应用</button>
+          <button type="button" className="button-quiet" disabled={submitting || stepIndex === 0} onClick={() => setStepIndex((current) => Math.max(0, current - 1))}><IconChevronLeft size={16} />上一步</button>
           {isLastStep
-            ? <button type="button" className="button-primary" onClick={onComplete}><IconShieldCheck size={17} />进入风险确认</button>
+            ? <button type="button" className="button-primary" disabled={submitting} onClick={complete}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconShieldCheck size={17} />}{submitting ? "正在保存…" : "进入风险确认"}</button>
             : <button type="button" className="button-primary" onClick={() => setStepIndex((current) => Math.min(ONBOARDING_STEPS.length - 1, current + 1))}>下一步<IconChevronRight size={16} /></button>}
         </footer>
       </section>
@@ -736,15 +749,28 @@ function FirstUseGuideModal({ onComplete, onExit }) {
 function RiskConsentModal({ appVersion, onConfirm, onDecline }) {
   const [checked, setChecked] = useState(false);
   const [phrase, setPhrase] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const valid = checked && phrase === RISK_TEXT;
+  const submit = async () => {
+    if (submittingRef.current || !valid) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm({ acknowledged: checked, phrase });
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
     <div className="modal-backdrop risk-consent-backdrop" role="presentation">
       <section className="modal risk-consent-modal" role="dialog" aria-modal="true" aria-label="使用风险确认" style={{ "--modal-width": "650px" }}>
         <header className="risk-consent-header"><span><IconAlertTriangle size={27} /></span><div><small>首次使用 · V{appVersion || "1.0.0"}</small><h2>请先确认刷机与设备操作风险</h2><p>本工具包含任意分区刷写、Fastboot 与 Qualcomm 9008 操作。错误的镜像、机型或 Programmer 可能造成数据永久丢失、设备变砖或无法启动。</p></div></header>
         <div className="risk-consequences"><strong>确认后代表您已理解：</strong><ul><li>刷写与备份任务执行中不可安全取消。</li><li>第三方刷机包或 Programmer 未经本工具验证时存在额外风险。</li><li>硬件信息不匹配时应用将禁止任何 9008 读写。</li></ul></div>
-        <label className="risk-check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已阅读并理解上述风险后果</strong></label>
-        <label className="risk-input"><span>请逐字输入以下确认文本</span><code>{RISK_TEXT}</code><input autoFocus value={phrase} onChange={(event) => setPhrase(event.target.value)} placeholder="在此输入完整确认文本" /></label>
-        <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onDecline}>拒绝并退出</button><button type="button" className="button-danger" disabled={!valid} onClick={() => onConfirm({ acknowledged: checked, phrase })}><IconShieldCheck size={17} />确认并进入应用</button></footer>
+        <label className="risk-check"><input type="checkbox" checked={checked} disabled={submitting} onChange={(event) => setChecked(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已阅读并理解上述风险后果</strong></label>
+        <label className="risk-input"><span>请逐字输入以下确认文本</span><code>{RISK_TEXT}</code><input autoFocus value={phrase} disabled={submitting} onChange={(event) => setPhrase(event.target.value)} placeholder="在此输入完整确认文本" /></label>
+        <footer className="modal-actions"><button type="button" className="button-quiet" disabled={submitting} onClick={onDecline}>拒绝并退出</button><button type="button" className="button-danger" disabled={!valid || submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconShieldCheck size={17} />}{submitting ? "正在保存…" : "确认并进入应用"}</button></footer>
       </section>
     </div>
   );
@@ -765,22 +791,48 @@ function TaskResultModal({ result, device: _device, onClose, onCopy, onCopyEdlCa
 }
 
 function DriverCommandModal({ command, onClose, onCopyAndOpen }) {
+  const [working, setWorking] = useState(false);
+  const workingRef = useRef(false);
+  const submit = async () => {
+    if (workingRef.current) return;
+    workingRef.current = true;
+    setWorking(true);
+    try {
+      await onCopyAndOpen();
+    } finally {
+      workingRef.current = false;
+      setWorking(false);
+    }
+  };
   return (
-    <Modal title="安装 Ubuntu 驱动" eyebrow="需要系统权限" onClose={onClose} width="580px">
+    <Modal title="安装 Ubuntu 驱动" eyebrow="需要系统权限" onClose={working ? undefined : onClose} width="580px">
       <div className="warning-panel"><IconInfoCircle size={22} /><div><strong>应用不会自行获取管理员权限</strong><p>请复制下方命令，在即将打开的终端中粘贴并由您主动执行。</p></div></div>
       <div className="command-block driver-command"><span>Ubuntu 22.04+ x64</span><code>{command}</code></div>
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>取消</button><button type="button" className="button-primary" onClick={onCopyAndOpen}><IconDeviceDesktop size={17} />复制命令并打开终端</button></footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" disabled={working} onClick={onClose}>取消</button><button type="button" className="button-primary" disabled={working} onClick={submit}>{working ? <IconLoader2 className="loader" size={17} /> : <IconDeviceDesktop size={17} />}{working ? "正在打开…" : "复制命令并打开终端"}</button></footer>
     </Modal>
   );
 }
 
 function ReadOnlyToolRootModal({ toolRoot, onChoose, onLater }) {
+  const [choosing, setChoosing] = useState(false);
+  const choosingRef = useRef(false);
+  const choose = async () => {
+    if (choosingRef.current) return;
+    choosingRef.current = true;
+    setChoosing(true);
+    try {
+      await onChoose();
+    } finally {
+      choosingRef.current = false;
+      setChoosing(false);
+    }
+  };
   return (
-    <Modal title="选择可写工具目录" eyebrow="运行环境检查" onClose={onLater} width="590px">
+    <Modal title="选择可写工具目录" eyebrow="运行环境检查" onClose={choosing ? undefined : onLater} width="590px">
       <div className="readonly-tool-hero"><span><IconLock size={24} /></span><div><strong>当前工具目录不可写</strong><p>应用检测到内置 /tool 位于只读安装目录。请选择一个可写位置，应用会复制现有工具并切换到新目录。</p></div></div>
       <div className="readonly-tool-path"><span>当前目录</span><strong title={toolRoot}>{toolRoot || "应用运行目录 /tool"}</strong></div>
       <div className="readonly-tool-notes"><div><IconCircleCheck size={16} /><span>复制 ADB、Fastboot、scrcpy、QIL、驱动、Recovery 与 Programmer</span></div><div><IconInfoCircle size={16} /><span>遇到同名文件时逐项选择覆盖、自动重命名、跳过或取消迁移</span></div><div><IconShieldCheck size={16} /><span>不会删除当前内置工具目录；选择“稍后处理”后下次启动仍会提醒</span></div></div>
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onLater}>本次稍后处理</button><button type="button" className="button-primary" onClick={onChoose}><IconFolder size={17} />选择目录并复制</button></footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" disabled={choosing} onClick={onLater}>本次稍后处理</button><button type="button" className="button-primary" disabled={choosing} onClick={choose}>{choosing ? <IconLoader2 className="loader" size={17} /> : <IconFolder size={17} />}{choosing ? "正在读取目录…" : "选择目录并复制"}</button></footer>
     </Modal>
   );
 }
@@ -789,6 +841,7 @@ function ToolMigrationModal({ plan, onClose, onConfirm }) {
   const [decisions, setDecisions] = useState({});
   const [index, setIndex] = useState(0);
   const [working, setWorking] = useState(false);
+  const workingRef = useRef(false);
   const conflicts = plan?.conflicts || [];
   const currentConflict = conflicts[index];
   const allResolved = conflicts.every((relativePath) => decisions[relativePath]);
@@ -797,10 +850,13 @@ function ToolMigrationModal({ plan, onClose, onConfirm }) {
     if (index < conflicts.length - 1) setIndex((current) => current + 1);
   };
   const confirm = async () => {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking(true);
     try {
       await onConfirm(decisions);
     } finally {
+      workingRef.current = false;
       setWorking(false);
     }
   };
@@ -819,24 +875,28 @@ function EdlProbeModal({ model, device, onClose, onBrowseProgrammer, onConfirm }
   const [checked, setChecked] = useState(false);
   const [phrase, setPhrase] = useState("");
   const [working, setWorking] = useState(false);
+  const workingRef = useRef(false);
   const thirdPartyReady = source === "built-in" || (programmerPath && checked && phrase === RISK_TEXT);
   const browse = async () => {
     const selectedPath = await onBrowseProgrammer();
     if (selectedPath) setProgrammerPath(selectedPath);
   };
   const confirm = async () => {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking(true);
     try {
       await onConfirm(source === "built-in" ? null : { path: programmerPath, acknowledged: checked, phrase });
     } finally {
+      workingRef.current = false;
       setWorking(false);
     }
   };
   return (
     <Modal title="Sahara / Firehose 复核" eyebrow="9008 只读握手" onClose={working ? undefined : onClose} width="660px">
       <div className="command-preview"><span>9008 设备</span><strong>{device?.displayName || device?.serial || "未关联"}</strong><span>预选机型</span><strong>{model ? `${model.code} · ${model.name} · ${model.storage}` : "未预选"}</strong></div>
-      <div className="programmer-source"><button type="button" className={source === "built-in" ? "active" : ""} onClick={() => setSource("built-in")}><IconShieldCheck size={17} /><span><strong>内置 Programmer</strong><small>旧版已实测可用</small></span></button><button type="button" className={source === "package" ? "active danger" : ""} onClick={() => setSource("package")}><IconFolder size={17} /><span><strong>刷机包 Programmer</strong><small>未经本工具验证</small></span></button></div>
-      {source === "package" && <><div className="module-file-row programmer-file"><span><IconTool size={19} /></span><div><strong>{programmerPath ? programmerPath.split(/[\\/]/).pop() : "选择 .mbn 或 .elf"}</strong><small title={programmerPath}>{programmerPath || "仅接受可读的 Programmer 文件"}</small></div><button type="button" onClick={browse}>浏览</button></div><div className="edl-alert compact"><IconAlertTriangle size={22} /><div><strong>第三方 Programmer 未经本工具验证</strong><p>错误 Programmer 可能导致握手失败、设备异常或无法读写。Firehose 硬件复核不匹配时将立即禁止任何读写。</p></div></div><label className="risk-check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓第三方 Programmer 风险并确认继续</strong></label><label className="risk-input"><span>再次输入风险确认文本</span><code>{RISK_TEXT}</code><input value={phrase} onChange={(event) => setPhrase(event.target.value)} /></label></>}
+      <div className="programmer-source"><button type="button" disabled={working} className={source === "built-in" ? "active" : ""} onClick={() => setSource("built-in")}><IconShieldCheck size={17} /><span><strong>内置 Programmer</strong><small>旧版已实测可用</small></span></button><button type="button" disabled={working} className={source === "package" ? "active danger" : ""} onClick={() => setSource("package")}><IconFolder size={17} /><span><strong>刷机包 Programmer</strong><small>未经本工具验证</small></span></button></div>
+      {source === "package" && <><div className="module-file-row programmer-file"><span><IconTool size={19} /></span><div><strong>{programmerPath ? programmerPath.split(/[\\/]/).pop() : "选择 .mbn 或 .elf"}</strong><small title={programmerPath}>{programmerPath || "仅接受可读的 Programmer 文件"}</small></div><button type="button" disabled={working} onClick={browse}>浏览</button></div><div className="edl-alert compact"><IconAlertTriangle size={22} /><div><strong>第三方 Programmer 未经本工具验证</strong><p>错误 Programmer 可能导致握手失败、设备异常或无法读写。Firehose 硬件复核不匹配时将立即禁止任何读写。</p></div></div><label className="risk-check"><input type="checkbox" checked={checked} disabled={working} onChange={(event) => setChecked(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓第三方 Programmer 风险并确认继续</strong></label><label className="risk-input"><span>再次输入风险确认文本</span><code>{RISK_TEXT}</code><input value={phrase} disabled={working} onChange={(event) => setPhrase(event.target.value)} /></label></>}
       <div className="wireless-hint"><IconInfoCircle size={16} /><span>本步骤先执行 Sahara 握手，再进入 Firehose 读取 HWID / Chip ID / Board ID 与存储类型；不匹配时不会生成读写授权令牌。</span></div>
       <footer className="modal-actions"><button type="button" className="button-quiet" disabled={working} onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!model || !device || !thirdPartyReady || working} onClick={confirm}>{working ? <IconLoader2 className="loader" size={17} /> : <IconShieldCheck size={17} />}开始握手与硬件复核</button></footer>
     </Modal>
@@ -849,7 +909,9 @@ function FastbootWorkspace({ content, onBack, device, details, onSelectImage, on
   const [imagePath, setImagePath] = useState("");
   const [working, setWorking] = useState(false);
   const [rebooting, setRebooting] = useState("");
+  const operationRef = useRef("");
   const connected = device?.mode === "fastboot" && device.online;
+  const busy = working || Boolean(rebooting);
   const actualMode = details?.mode || "bootloader";
   const explicitSlot = /_(a|b)$/i.test(partition.trim());
   const imageName = imagePath ? imagePath.split(/[\\/]/).pop() : "未选择 .img 文件";
@@ -859,24 +921,31 @@ function FastbootWorkspace({ content, onBack, device, details, onSelectImage, on
   }, [details?.currentSlot, explicitSlot]);
 
   const selectImage = async () => {
+    if (busy) return;
     const selectedPath = await onSelectImage();
     if (selectedPath) setImagePath(selectedPath);
   };
 
   const flash = async () => {
+    if (operationRef.current) return;
+    operationRef.current = "flash";
     setWorking(true);
     try {
       await onFlash({ partition: partition.trim(), slot: explicitSlot ? "current" : slot, imagePath });
     } finally {
+      operationRef.current = "";
       setWorking(false);
     }
   };
 
   const reboot = async (target) => {
+    if (operationRef.current) return;
+    operationRef.current = `reboot:${target}`;
     setRebooting(target);
     try {
       await onReboot(target);
     } finally {
+      operationRef.current = "";
       setRebooting("");
     }
   };
@@ -891,16 +960,16 @@ function FastbootWorkspace({ content, onBack, device, details, onSelectImage, on
       </div>
       <div className="module-grid">
         <ModuleCard title="刷入指定分区" copy="支持 raw / sparse .img；压缩镜像不支持" icon={IconDownload}>
-          <div className="module-file-row"><span><IconFolder size={20} /></span><div><strong>{imagePath ? "已选择镜像" : "选择镜像文件"}</strong><small title={imagePath}>{imageName}</small></div><button type="button" onClick={selectImage}>浏览</button></div>
-          <label className="field-label">分区名称<input value={partition} aria-label="分区名称" onChange={(event) => setPartition(event.target.value)} /></label>
-          <div className="partition-presets"><span>常用分区</span>{["abl", "efisp", "boot", "init_boot"].map((name) => <button key={name} type="button" className={partition === name ? "active" : ""} onClick={() => setPartition(name)}>{name}</button>)}</div>
-          <div className={`slot-row ${explicitSlot ? "disabled" : ""}`}><span>{explicitSlot ? "已检测到完整分区后缀，槽位选择已禁用" : "逻辑槽位"}</span>{[["a", "_a"], ["b", "_b"], ["both", "双槽位"]].map(([value, label]) => <button key={value} className={slot === value ? "active" : ""} type="button" disabled={explicitSlot} onClick={() => setSlot(value)}>{label}</button>)}</div>
+          <div className="module-file-row"><span><IconFolder size={20} /></span><div><strong>{imagePath ? "已选择镜像" : "选择镜像文件"}</strong><small title={imagePath}>{imageName}</small></div><button type="button" disabled={busy} onClick={selectImage}>浏览</button></div>
+          <label className="field-label">分区名称<input value={partition} aria-label="分区名称" disabled={busy} onChange={(event) => setPartition(event.target.value)} /></label>
+          <div className="partition-presets"><span>常用分区</span>{["abl", "efisp", "boot", "init_boot"].map((name) => <button key={name} type="button" disabled={busy} className={partition === name ? "active" : ""} onClick={() => setPartition(name)}>{name}</button>)}</div>
+          <div className={`slot-row ${explicitSlot ? "disabled" : ""}`}><span>{explicitSlot ? "已检测到完整分区后缀，槽位选择已禁用" : "逻辑槽位"}</span>{[["a", "_a"], ["b", "_b"], ["both", "双槽位"]].map(([value, label]) => <button key={value} className={slot === value ? "active" : ""} type="button" disabled={explicitSlot || busy} onClick={() => setSlot(value)}>{label}</button>)}</div>
           <div className="warning-inline"><IconAlertTriangle size={17} /><span>Fastboot 刷写任务不可取消；同一设备不能同时执行多个刷写任务。</span></div>
-          <button type="button" className="module-primary" disabled={!connected || !imagePath || !partition.trim() || (!explicitSlot && !slot) || working} onClick={flash}>{working ? <IconLoader2 size={16} className="loader" /> : <IconDownload size={16} />}{working ? "正在刷入" : "开始刷入"}</button>
+          <button type="button" className="module-primary" disabled={!connected || !imagePath || !partition.trim() || (!explicitSlot && !slot) || busy} onClick={flash}>{working ? <IconLoader2 size={16} className="loader" /> : <IconDownload size={16} />}{working ? "正在刷入" : "开始刷入"}</button>
         </ModuleCard>
         <ModuleCard title="设备重启" copy="选择目标后执行并等待设备重新出现" icon={IconRotate}>
           <div className="fastboot-device-summary"><span>设备</span><strong>{connected ? device.name : "未选择 Fastboot 设备"}</strong><span>当前槽位</span><strong>{details?.currentSlot || "未知"}</strong><span>Bootloader</span><strong>{details?.bootloader === "unlocked" ? "已解锁" : details?.bootloader === "locked" ? "已锁定" : "未知"}</strong></div>
-          <div className="reboot-options">{[["system", "系统"], ["recovery", "Recovery"], ["bootloader", "Bootloader"], ["fastbootd", "Fastbootd"]].map(([target, label]) => <button key={target} type="button" disabled={!connected || Boolean(rebooting)} onClick={() => reboot(target)}>{rebooting === target ? <IconLoader2 size={14} className="loader" /> : null}{label}</button>)}</div>
+          <div className="reboot-options">{[["system", "系统"], ["recovery", "Recovery"], ["bootloader", "Bootloader"], ["fastbootd", "Fastbootd"]].map(([target, label]) => <button key={target} type="button" disabled={!connected || busy} onClick={() => reboot(target)}>{rebooting === target ? <IconLoader2 size={14} className="loader" /> : null}{label}</button>)}</div>
           <div className="wireless-hint"><IconInfoCircle size={17} /><span>系统或 Recovery 将等待 ADB 最长 1 分钟；Bootloader 或 Fastbootd 将等待 Fastboot 重新连接。</span></div>
         </ModuleCard>
       </div>
@@ -950,9 +1019,10 @@ function EdlWorkspace({ content, onBack, onProbe, onScan, onBackup, onFlashParti
     : Number(partition.sectors) > 0), [partitionScan]);
   const logicalPartitionCount = useMemo(() => (partitionScan?.partitions || []).filter((partition) => partition.logical).length, [partitionScan]);
   const recoveryBlocked = Boolean(recoveryNotice?.blocking);
+  const edlBusy = scanLoading || backupRunning || flashRunning || buildRunning;
 
   const togglePartition = (partition) => {
-    if (!partition.backup?.mutable) return;
+    if (edlBusy || !partition.backup?.mutable) return;
     setSelectedIds((current) => {
       const next = new Set(current);
       if (next.has(partition.id)) {
@@ -984,18 +1054,18 @@ function EdlWorkspace({ content, onBack, onProbe, onScan, onBackup, onFlashParti
       <ModuleHeader active="edl" {...content} badge={`${model?.code || "未预选"} · QIL`} />
       {recoveryNotice && <div className={`edl-recovery-notice ${recoveryNotice.blocking ? "blocking" : "warning"}`} role="alert"><IconAlertTriangle size={18} /><div><strong>{recoveryNotice.blocking ? "9008 备份恢复检查已阻断" : "9008 备份恢复需要处理"}</strong><span>{recoveryNotice.message}</span></div></div>}
       <div className="supported-strip"><span><IconShieldCheck size={19} /></span><div><strong>{model ? `${model.code} · ${model.name}` : "尚未预选已支持机型"}</strong><small>{verificationCopy}</small></div><em>{verification ? "Firehose 已复核" : model ? "等待 Firehose 复核" : "禁止读写"}</em></div>
-      <div className="module-tabs"><button className={tab === "backup" ? "active" : ""} type="button" onClick={() => setTab("backup")}>全分区备份</button><button className={tab === "flash" ? "active" : ""} type="button" onClick={() => setTab("flash")}>分区刷入</button><button className={tab === "package" ? "active" : ""} type="button" onClick={() => setTab("package")}>整包刷入</button></div>
+      <div className="module-tabs"><button className={tab === "backup" ? "active" : ""} type="button" disabled={edlBusy} onClick={() => setTab("backup")}>全分区备份</button><button className={tab === "flash" ? "active" : ""} type="button" disabled={edlBusy} onClick={() => setTab("flash")}>分区刷入</button><button className={tab === "package" ? "active" : ""} type="button" disabled={edlBusy} onClick={() => setTab("package")}>整包刷入</button></div>
       <div className="module-grid single">
         {tab === "backup" ? (
           <ModuleCard title="字库备份" copy="自动识别 eMMC / UFS 与全部可用 LUN，按 GPT 生成独立镜像。" icon={IconDatabase} tone="danger">
             <div className="backup-summary"><div><span>扫描状态</span><strong>{partitionScan ? `${partitionScan.numLuns} 个 LUN · ${partitionScan.partitions.length} 个分区` : "等待扫描"}</strong></div><div><span>默认选择</span><strong>完全复刻中兴工具箱 1.2.8-beta2</strong></div><div><span>完成后校验</span><strong>自动复核 · JSON + SHA256SUMS</strong></div></div>
             {!verification ? (
-              <button type="button" className="module-danger" disabled={recoveryBlocked} onClick={onProbe}><IconShieldCheck size={16} />开始 Sahara / Firehose 复核</button>
+              <button type="button" className="module-danger" disabled={recoveryBlocked || edlBusy} onClick={onProbe}><IconShieldCheck size={16} />开始 Sahara / Firehose 复核</button>
             ) : !partitionScan ? (
-              <div className="edl-scan-start"><div className="wireless-hint"><IconInfoCircle size={17} /><span>将读取各 LUN 主 GPT，仅生成分区选择清单，不会写入设备。</span></div><button type="button" className="module-danger" disabled={scanLoading || backupRunning} onClick={onScan}>{scanLoading ? <IconLoader2 size={16} className="loader" /> : <IconDatabase size={16} />}{scanLoading ? "正在读取 GPT" : "扫描 GPT 与分区"}</button></div>
+              <div className="edl-scan-start"><div className="wireless-hint"><IconInfoCircle size={17} /><span>将读取各 LUN 主 GPT，仅生成分区选择清单，不会写入设备。</span></div><button type="button" className="module-danger" disabled={edlBusy} onClick={onScan}>{scanLoading ? <IconLoader2 size={16} className="loader" /> : <IconDatabase size={16} />}{scanLoading ? "正在读取 GPT" : "扫描 GPT 与分区"}</button></div>
             ) : (
               <div className="edl-partition-scan">
-                <div className="partition-scan-toolbar"><div><strong>分区选择</strong><span>已选 {counts.selected} · 默认包含 {counts.included} · 默认排除 {counts.excluded} · 不可备份 {counts.unavailable}</span></div><button type="button" disabled={scanLoading || backupRunning} onClick={onScan}><IconRefresh size={15} />重新扫描</button></div>
+                <div className="partition-scan-toolbar"><div><strong>分区选择</strong><span>已选 {counts.selected} · 默认包含 {counts.included} · 默认排除 {counts.excluded} · 不可备份 {counts.unavailable}</span></div><button type="button" disabled={edlBusy} onClick={onScan}><IconRefresh size={15} />重新扫描</button></div>
                 <div className="partition-table" role="table" aria-label="9008 分区备份选择">
                   {partitionsByLun.map(([lun, partitions]) => (
                     <section className="partition-lun" key={lun}>
@@ -1004,38 +1074,38 @@ function EdlWorkspace({ content, onBack, onProbe, onScan, onBackup, onFlashParti
                         const checked = selectedIds.has(partition.id);
                         const category = partition.backup?.category || "unavailable";
                         const categoryLabel = category === "included" ? "默认包含" : category === "excluded" ? "默认排除" : "不可备份";
-                        return <label className={`partition-row ${category}`} key={partition.id} title={partition.backup?.reason}><input type="checkbox" checked={checked} disabled={!partition.backup?.mutable || backupRunning} onChange={() => togglePartition(partition)} /><span className="partition-check"><IconCheck size={12} /></span><strong>{partition.name}</strong><code>{partition.logical ? `SUPER · ${partition.extentMappings?.length || 0} extents` : `LUN ${partition.lun} · ${partition.startSector}`}</code><span>{formatPartitionSize(partition.sizeBytes)}</span><em>{categoryLabel}</em></label>;
+                        return <label className={`partition-row ${category}`} key={partition.id} title={partition.backup?.reason}><input type="checkbox" checked={checked} disabled={!partition.backup?.mutable || edlBusy} onChange={() => togglePartition(partition)} /><span className="partition-check"><IconCheck size={12} /></span><strong>{partition.name}</strong><code>{partition.logical ? `SUPER · ${partition.extentMappings?.length || 0} extents` : `LUN ${partition.lun} · ${partition.startSector}`}</code><span>{formatPartitionSize(partition.sizeBytes)}</span><em>{categoryLabel}</em></label>;
                       })}
                     </section>
                   ))}
                 </div>
                 <div className="warning-inline"><IconAlertTriangle size={17} /><span>备份任务不可取消；失败时立即清理不完整目录，无法删除时将在下次启动重试。默认同时读取各 LUN 主、备 GPT。</span></div>
-                <button type="button" className="module-danger" disabled={counts.selected === 0 || backupRunning} onClick={() => onBackup([...selectedIds])}>{backupRunning ? <IconLoader2 size={16} className="loader" /> : <IconFolder size={16} />}{backupRunning ? "正在备份，禁止取消" : `选择目录并备份 ${counts.selected} 个分区`}</button>
+                <button type="button" className="module-danger" disabled={counts.selected === 0 || edlBusy} onClick={() => onBackup([...selectedIds])}>{backupRunning ? <IconLoader2 size={16} className="loader" /> : <IconFolder size={16} />}{backupRunning ? "正在备份，禁止取消" : `选择目录并备份 ${counts.selected} 个分区`}</button>
               </div>
             )}
           </ModuleCard>
         ) : tab === "flash" ? (
           <ModuleCard title="9008 分区刷入" copy="支持 GPT 物理分区与 dynamic super 逻辑分区；支持 raw / sparse .img。" icon={IconDownload} tone="danger">
             {!verification ? (
-              <button type="button" className="module-danger" disabled={recoveryBlocked} onClick={onProbe}><IconShieldCheck size={16} />开始 Sahara / Firehose 复核</button>
+              <button type="button" className="module-danger" disabled={recoveryBlocked || edlBusy} onClick={onProbe}><IconShieldCheck size={16} />开始 Sahara / Firehose 复核</button>
             ) : !partitionScan ? (
-              <div className="edl-scan-start"><div className="wireless-hint"><IconInfoCircle size={17} /><span>刷写前必须读取当前设备 GPT，并以实际分区范围作为目标地址。</span></div><button type="button" className="module-danger" disabled={scanLoading} onClick={onScan}>{scanLoading ? <IconLoader2 size={16} className="loader" /> : <IconDatabase size={16} />}{scanLoading ? "正在读取 GPT" : "扫描 GPT 与分区"}</button></div>
+              <div className="edl-scan-start"><div className="wireless-hint"><IconInfoCircle size={17} /><span>刷写前必须读取当前设备 GPT，并以实际分区范围作为目标地址。</span></div><button type="button" className="module-danger" disabled={edlBusy} onClick={onScan}>{scanLoading ? <IconLoader2 size={16} className="loader" /> : <IconDatabase size={16} />}{scanLoading ? "正在读取 GPT" : "扫描 GPT 与分区"}</button></div>
             ) : (
               <div className="edl-flash-form">
-                <label className="field-label">目标分区<select value={flashPartitionId} disabled={flashRunning} onChange={(event) => onFlashPartitionChange(event.target.value)}><option value="">请选择分区</option>{flashablePartitions.map((partition) => <option key={partition.id} value={partition.id}>{partition.name} · {partition.logical ? `SUPER · ${partition.extentMappings.length} extents` : `LUN ${partition.lun}`} · {formatPartitionSize(partition.sizeBytes)}</option>)}</select></label>
-                <div className="module-file-row"><span><IconFolder size={20} /></span><div><strong>{flashImagePath ? "已选择 .img 镜像" : "选择分区镜像"}</strong><small title={flashImagePath}>{flashImagePath ? flashImagePath.split(/[\\/]/).pop() : "raw image / Android sparse image"}</small></div><button type="button" disabled={!flashPartitionId || flashRunning} onClick={onSelectFlashImage}>浏览</button></div>
+                <label className="field-label">目标分区<select value={flashPartitionId} disabled={edlBusy} onChange={(event) => onFlashPartitionChange(event.target.value)}><option value="">请选择分区</option>{flashablePartitions.map((partition) => <option key={partition.id} value={partition.id}>{partition.name} · {partition.logical ? `SUPER · ${partition.extentMappings.length} extents` : `LUN ${partition.lun}`} · {formatPartitionSize(partition.sizeBytes)}</option>)}</select></label>
+                <div className="module-file-row"><span><IconFolder size={20} /></span><div><strong>{flashImagePath ? "已选择 .img 镜像" : "选择分区镜像"}</strong><small title={flashImagePath}>{flashImagePath ? flashImagePath.split(/[\\/]/).pop() : "raw image / Android sparse image"}</small></div><button type="button" disabled={!flashPartitionId || edlBusy} onClick={onSelectFlashImage}>浏览</button></div>
                 {flashInspection && <div className="flash-inspection"><div><span>镜像格式</span><strong>{flashInspection.image?.format === "sparse" ? "Android sparse" : "Raw image"}</strong></div><div><span>镜像大小</span><strong>{formatPartitionSize(flashInspection.image?.expandedSize)}</strong></div><div><span>分区容量</span><strong>{formatPartitionSize(flashInspection.partition?.capacity)}</strong></div><div><span>写入位置</span><strong>{flashInspection.partition?.logical ? `SUPER · ${flashInspection.partition.logicalWriteRegions || flashInspection.partition.extentMappings?.length || 0} 个写入区域` : `LUN ${flashInspection.partition?.lun} · sector ${flashInspection.partition?.startSector}`}</strong></div></div>}
                 {flashInspection?.warnings?.length > 0 && <div className="flash-warning-list inline">{flashInspection.warnings.map((warning) => <div key={warning.code}><IconAlertTriangle size={16} /><span>{warning.message}</span></div>)}</div>}
                 {logicalPartitionCount > 0 && <div className="wireless-hint"><IconInfoCircle size={17} /><span>检测到 {logicalPartitionCount} 个 dynamic super 逻辑分区。写入时根据当前 liblp 元数据生成多 extent rawprogram；sparse 的 DONT_CARE 区域保持不写。</span></div>}
                 <div className="warning-inline"><IconAlertTriangle size={17} /><span>刷写任务不可取消；任务失败将结束本次 9008 会话，并提示手动长按电源键重启。</span></div>
-                <button type="button" className="module-danger" disabled={!flashInspection || flashRunning} onClick={onFlashPartition}>{flashRunning ? <IconLoader2 size={16} className="loader" /> : <IconDownload size={16} />}{flashRunning ? "正在刷入，禁止取消" : "开始刷入"}</button>
+                <button type="button" className="module-danger" disabled={!flashInspection || edlBusy} onClick={onFlashPartition}>{flashRunning ? <IconLoader2 size={16} className="loader" /> : <IconDownload size={16} />}{flashRunning ? "正在刷入，禁止取消" : "开始刷入"}</button>
               </div>
             )}
           </ModuleCard>
         ) : (
           <ModuleCard title="9008 整包刷入" copy="必须先取得可信产品代号并完成 Firehose 硬件复核。" icon={IconTool} tone="danger">
-            {!verification ? <button type="button" className="module-danger" disabled={recoveryBlocked} onClick={onProbe}><IconShieldCheck size={16} />开始 Sahara / Firehose 复核</button> : <>
-              <div className="module-file-row"><span><IconFolder size={20} /></span><div><strong>{buildPath ? "已选择 QIL / QFIL 目录包" : "选择 QIL / QFIL 目录包"}</strong><small title={buildPath}>{buildPath ? buildPath.split(/[\\/]/).pop() : "支持第三方目录包；机型不匹配将退出 9008"}</small></div><button type="button" disabled={buildRunning} onClick={onSelectBuild}>浏览</button></div>
+            {!verification ? <button type="button" className="module-danger" disabled={recoveryBlocked || edlBusy} onClick={onProbe}><IconShieldCheck size={16} />开始 Sahara / Firehose 复核</button> : <>
+              <div className="module-file-row"><span><IconFolder size={20} /></span><div><strong>{buildPath ? "已选择 QIL / QFIL 目录包" : "选择 QIL / QFIL 目录包"}</strong><small title={buildPath}>{buildPath ? buildPath.split(/[\\/]/).pop() : "支持第三方目录包；机型不匹配将退出 9008"}</small></div><button type="button" disabled={edlBusy} onClick={onSelectBuild}>浏览</button></div>
               {buildInspection && <div className={`package-inspection ${buildInspection.status !== "ready" ? "blocked" : ""}`}>
                 <div><span>可信产品代号</span><strong>{buildInspection.trustedProduct || "无法取得"}</strong></div>
                 <div><span>产品来源</span><strong>{buildInspection.packageInfo?.productCodeSource || "无可信配置来源"}</strong></div>
@@ -1043,15 +1113,15 @@ function EdlWorkspace({ content, onBack, onProbe, onScan, onBackup, onFlashParti
                 <div><span>校验警告</span><strong>{buildInspection.packageInfo?.warnings?.length || 0}</strong></div>
               </div>}
               {buildInspection?.blockingReason && <div className="modal-error"><IconAlertTriangle size={16} />{buildInspection.blockingReason}</div>}
-              <fieldset className="post-action-options" disabled={buildRunning}>
+              <fieldset className="post-action-options" disabled={edlBusy}>
                 <legend>刷写完成后的动作（每次必须主动选择）</legend>
                 <label><input type="radio" name="edl-post-action" value="reset" checked={buildPostAction === "reset"} onChange={(event) => onBuildPostActionChange(event.target.value)} /><span><strong>Reset 并启动系统</strong><small>整包写入完成后由 QIL 复位设备</small></span></label>
                 <label><input type="radio" name="edl-post-action" value="clear-data" checked={buildPostAction === "clear-data"} onChange={(event) => onBuildPostActionChange(event.target.value)} /><span><strong>清除数据后重启</strong><small>刷后重读 GPT，擦除 userdata + metadata，写入固定 zh-CN BCB 后进入 Recovery</small></span></label>
               </fieldset>
-              <button type="button" className="module-danger" disabled={buildInspection?.status !== "ready" || !buildPostAction || buildRunning} onClick={onFlashBuild}>{buildRunning ? <IconLoader2 size={16} className="loader" /> : <IconTool size={16} />}{buildRunning ? "正在刷入，禁止取消" : "开始整包刷入"}</button>
+              <button type="button" className="module-danger" disabled={buildInspection?.status !== "ready" || !buildPostAction || edlBusy} onClick={onFlashBuild}>{buildRunning ? <IconLoader2 size={16} className="loader" /> : <IconTool size={16} />}{buildRunning ? "正在刷入，禁止取消" : "开始整包刷入"}</button>
             </>}
             <div className="warning-inline"><IconAlertTriangle size={17} /><span>刷写任务不可取消，失败后需手动长按电源键重启。</span></div>
-            {verification && <button type="button" className="button-quiet package-reprobe" disabled={buildRunning || recoveryBlocked} onClick={onProbe}><IconShieldCheck size={16} />重新进行硬件复核</button>}
+            {verification && <button type="button" className="button-quiet package-reprobe" disabled={edlBusy || recoveryBlocked} onClick={onProbe}><IconShieldCheck size={16} />重新进行硬件复核</button>}
           </ModuleCard>
         )}
       </div>
@@ -1236,16 +1306,29 @@ function EdlPackageWarningModal({ inspection, onClose, onConfirm }) {
 }
 
 function FilePushConflictModal({ plan, onClose, onDecision }) {
+  const [working, setWorking] = useState(false);
+  const workingRef = useRef(false);
+  const decide = async (decision) => {
+    if (workingRef.current) return;
+    workingRef.current = true;
+    setWorking(true);
+    try {
+      await onDecision(decision);
+    } finally {
+      workingRef.current = false;
+      setWorking(false);
+    }
+  };
   return (
-    <Modal title="Download 中存在同名文件" eyebrow="ADB 文件推送" onClose={onClose} width="560px">
+    <Modal title="Download 中存在同名文件" eyebrow="ADB 文件推送" onClose={working ? undefined : onClose} width="560px">
       <div className="file-conflict-summary"><IconFolder size={22} /><div><strong>{plan?.filename || "未知文件"}</strong><small>{plan?.destination || "/sdcard/Download"}</small></div></div>
       <div className="command-preview"><span>固定目标设备</span><strong>{plan?.target?.displayName || plan?.target?.name || plan?.target?.serial || "未指定"} · {plan?.target?.serial || "未知序列号"}</strong></div>
       <p className="file-conflict-copy">请选择本次推送的处理方式。自动重命名采用“文件名 (1).ext”“文件名 (2).ext”的递增规则。</p>
       <div className="file-conflict-actions">
-        <button type="button" onClick={() => onDecision("overwrite")}><strong>覆盖</strong><span>替换设备上的同名文件</span></button>
-        <button type="button" onClick={() => onDecision("rename")}><strong>自动重命名</strong><span>保留两份文件并生成编号</span></button>
-        <button type="button" onClick={() => onDecision("skip")}><strong>跳过</strong><span>不推送当前文件</span></button>
-        <button type="button" className="danger" onClick={() => onDecision("cancel")}><strong>取消推送</strong><span>结束本次文件拖放</span></button>
+        <button type="button" disabled={working} onClick={() => decide("overwrite")}><strong>覆盖</strong><span>替换设备上的同名文件</span></button>
+        <button type="button" disabled={working} onClick={() => decide("rename")}><strong>自动重命名</strong><span>保留两份文件并生成编号</span></button>
+        <button type="button" disabled={working} onClick={() => decide("skip")}><strong>跳过</strong><span>不推送当前文件</span></button>
+        <button type="button" disabled={working} className="danger" onClick={() => decide("cancel")}><strong>取消推送</strong><span>结束本次文件拖放</span></button>
       </div>
     </Modal>
   );
@@ -1293,19 +1376,26 @@ function MirrorModal({ onClose, onConfirm, device, details }) {
 
 function MirrorControlModal({ session, onClose, onControl, onStop }) {
   const [working, setWorking] = useState("");
+  const workingRef = useRef(false);
   const send = async (action) => {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking(action);
     try {
       await onControl(action);
     } finally {
+      workingRef.current = false;
       setWorking("");
     }
   };
   const stop = async () => {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking("stop");
     try {
       if (await onStop(session)) onClose();
     } finally {
+      workingRef.current = false;
       setWorking("");
     }
   };
@@ -1342,10 +1432,14 @@ function WirelessModal({ onClose, onPair, onConnect, onReconnect, onDelete, favo
   const [save, setSave] = useState(true);
   const [working, setWorking] = useState(false);
   const [reconnectingEndpoint, setReconnectingEndpoint] = useState("");
+  const workingRef = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const wirelessBusy = working || Boolean(reconnectingEndpoint);
 
   const submit = async () => {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setWorking(true);
     setError("");
     setNotice("");
@@ -1359,11 +1453,14 @@ function WirelessModal({ onClose, onPair, onConnect, onReconnect, onDelete, favo
       setError(submitError.message || "连接失败");
       if (submitError.code === "FAVORITES_FULL") setMode("favorites");
     } finally {
+      workingRef.current = false;
       setWorking(false);
     }
   };
 
   const reconnect = async (favorite) => {
+    if (workingRef.current) return;
+    workingRef.current = true;
     setReconnectingEndpoint(favorite.endpoint);
     setError("");
     setNotice("");
@@ -1372,16 +1469,17 @@ function WirelessModal({ onClose, onPair, onConnect, onReconnect, onDelete, favo
     } catch (reconnectError) {
       setError(reconnectError.message || "重新连接失败");
     } finally {
+      workingRef.current = false;
       setReconnectingEndpoint("");
     }
   };
 
   return (
-    <Modal title="无线 ADB" eyebrow="连接设备" onClose={onClose} width="590px">
+    <Modal title="无线 ADB" eyebrow="连接设备" onClose={wirelessBusy ? undefined : onClose} width="590px">
       <div className="mode-tabs wireless-tabs">
-        <button type="button" className={mode === "connect" ? "active" : ""} onClick={() => setMode("connect")}>IP:Port 直连</button>
-        <button type="button" className={mode === "pair" ? "active" : ""} onClick={() => setMode("pair")}>配对码模式</button>
-        <button type="button" className={mode === "favorites" ? "active" : ""} onClick={() => setMode("favorites")}>常用设备 {favorites.length}/20</button>
+        <button type="button" disabled={wirelessBusy} className={mode === "connect" ? "active" : ""} onClick={() => setMode("connect")}>IP:Port 直连</button>
+        <button type="button" disabled={wirelessBusy} className={mode === "pair" ? "active" : ""} onClick={() => setMode("pair")}>配对码模式</button>
+        <button type="button" disabled={wirelessBusy} className={mode === "favorites" ? "active" : ""} onClick={() => setMode("favorites")}>常用设备 {favorites.length}/20</button>
       </div>
 
       {mode === "favorites" ? (
@@ -1390,27 +1488,27 @@ function WirelessModal({ onClose, onPair, onConnect, onReconnect, onDelete, favo
           {favorites.map((favorite) => <div className="wireless-favorite" key={favorite.endpoint}>
             <span><IconWifi size={18} /></span>
             <div><strong>{favorite.note || favorite.endpoint}</strong><small>{favorite.endpoint} · 最近连接 {new Date(favorite.lastConnectedAt).toLocaleString("zh-CN")}</small></div>
-            <button type="button" disabled={Boolean(reconnectingEndpoint)} onClick={() => reconnect(favorite)}>{reconnectingEndpoint === favorite.endpoint ? "连接中" : "连接"}</button>
-            <button type="button" className="danger-text-button" onClick={() => onDelete(favorite.endpoint)}>删除</button>
+            <button type="button" disabled={wirelessBusy} onClick={() => reconnect(favorite)}>{reconnectingEndpoint === favorite.endpoint ? "连接中" : "连接"}</button>
+            <button type="button" disabled={wirelessBusy} className="danger-text-button" onClick={() => onDelete(favorite.endpoint)}>删除</button>
           </div>)}
         </div>
       ) : (
         <>
           <div className="wireless-fields">
-            <label className="field-label">设备 IP 或主机名<input value={host} onChange={(event) => setHost(event.target.value)} placeholder="192.168.1.120" /></label>
-            <label className="field-label">{mode === "pair" ? "配对端口" : "调试端口"}<input value={port} inputMode="numeric" onChange={(event) => setPort(event.target.value)} placeholder={mode === "pair" ? "37099" : "5555"} /></label>
+            <label className="field-label">设备 IP 或主机名<input value={host} disabled={wirelessBusy} onChange={(event) => setHost(event.target.value)} placeholder="192.168.1.120" /></label>
+            <label className="field-label">{mode === "pair" ? "配对端口" : "调试端口"}<input value={port} disabled={wirelessBusy} inputMode="numeric" onChange={(event) => setPort(event.target.value)} placeholder={mode === "pair" ? "37099" : "5555"} /></label>
           </div>
-          {mode === "pair" ? <label className="field-label wireless-code">六位配对码<input value={pairingCode} inputMode="numeric" maxLength={6} onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" /></label> : <>
-            <label className="field-label wireless-code">设备备注<input value={note} maxLength={40} onChange={(event) => setNote(event.target.value)} placeholder="例如：测试机 A" /></label>
-            <label className="risk-check compact-check"><input type="checkbox" checked={save} onChange={(event) => setSave(event.target.checked)} /><span><IconCheck size={13} /></span><strong>连接成功后收藏此地址</strong></label>
+          {mode === "pair" ? <label className="field-label wireless-code">六位配对码<input value={pairingCode} disabled={wirelessBusy} inputMode="numeric" maxLength={6} onChange={(event) => setPairingCode(event.target.value.replace(/\D/g, ""))} placeholder="123456" /></label> : <>
+            <label className="field-label wireless-code">设备备注<input value={note} disabled={wirelessBusy} maxLength={40} onChange={(event) => setNote(event.target.value)} placeholder="例如：测试机 A" /></label>
+            <label className="risk-check compact-check"><input type="checkbox" checked={save} disabled={wirelessBusy} onChange={(event) => setSave(event.target.checked)} /><span><IconCheck size={13} /></span><strong>连接成功后收藏此地址</strong></label>
           </>}
-          {mode === "pair" && pairHistory.length > 0 && <div className="pair-history"><span>最近配对记录</span>{pairHistory.map((entry) => <button key={entry.endpoint} type="button" onClick={() => { setHost(entry.host); setPort(String(entry.port)); }}><strong>{entry.endpoint}</strong><small>{new Date(entry.pairedAt).toLocaleString("zh-CN")}</small></button>)}</div>}
+          {mode === "pair" && pairHistory.length > 0 && <div className="pair-history"><span>最近配对记录</span>{pairHistory.map((entry) => <button key={entry.endpoint} type="button" disabled={wirelessBusy} onClick={() => { setHost(entry.host); setPort(String(entry.port)); }}><strong>{entry.endpoint}</strong><small>{new Date(entry.pairedAt).toLocaleString("zh-CN")}</small></button>)}</div>}
           <div className="wireless-hint"><IconInfoCircle size={17} /><span>{mode === "pair" ? "配对成功后，请切换到 IP:Port 直连并填写设备显示的调试端口。" : "连接地址会跨启动保存，收藏内容不加密。"}</span></div>
         </>
       )}
       {notice && <div className="modal-notice"><IconCircleCheck size={16} />{notice}</div>}
       {error && <div className="modal-error"><IconAlertTriangle size={16} />{error}</div>}
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>关闭</button>{mode !== "favorites" && <button type="button" className="button-primary" disabled={working || !host || !port || (mode === "pair" && pairingCode.length !== 6)} onClick={submit}>{working ? <IconLoader2 className="loader" size={17} /> : <IconWifi size={17} />}{mode === "pair" ? "开始配对" : "连接设备"}</button>}</footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" disabled={wirelessBusy} onClick={onClose}>关闭</button>{mode !== "favorites" && <button type="button" className="button-primary" disabled={wirelessBusy || !host || !port || (mode === "pair" && pairingCode.length !== 6)} onClick={submit}>{working ? <IconLoader2 className="loader" size={17} /> : <IconWifi size={17} />}{mode === "pair" ? "开始配对" : "连接设备"}</button>}</footer>
     </Modal>
   );
 }
@@ -1502,8 +1600,7 @@ export function App() {
   const apkInspectionRequestRef = useRef(0);
   const androidUsersRequestRef = useRef(0);
   const fastbootFlashExecutionRef = useRef(false);
-  const edlPartitionFlashExecutionRef = useRef(false);
-  const edlBuildExecutionRef = useRef(false);
+  const edlOperationExecutionRef = useRef(false);
   const desktopMode = Boolean(runtimeApi);
   const forceOnboardingPreview = !desktopMode && hasPreviewFlag("onboarding");
   const forceReadonlyToolPreview = !desktopMode && hasPreviewFlag("readonly-tool");
@@ -2315,6 +2412,8 @@ export function App() {
       showToast("请先完成已支持机型预选与 9008 设备关联", "warning");
       return;
     }
+    if (edlOperationExecutionRef.current) return;
+    edlOperationExecutionRef.current = true;
     setTask({ name: "Sahara / Firehose 复核", kind: "9008 探测", progress: 30, step: "正在加载 Programmer 并执行 Sahara 握手", status: "running", deviceName: resultTarget.deviceName });
     try {
       const verification = runtimeApi
@@ -2347,6 +2446,8 @@ export function App() {
       const detail = /长按电源键/.test(failure) ? failure : `${failure}\n本次 9008 任务已结束，禁止继续读写；请手动长按电源键重启设备。`;
       setResult({ title: "9008 硬件复核失败", detail, kind: "9008 硬件复核", tone: "warning", deviceName: resultTarget.deviceName, edlHardwareCandidate: buildEdlHardwareCandidate({ modelCode: error?.modelCode || model.code, facts: error?.facts }) });
       showToast(error.message || "Sahara / Firehose 复核失败，请手动长按电源键重启", "warning");
+    } finally {
+      edlOperationExecutionRef.current = false;
     }
   };
 
@@ -2358,6 +2459,8 @@ export function App() {
       showToast("当前选择的 9008 设备未绑定此 Firehose 授权，请重新复核", "warning");
       return;
     }
+    if (edlOperationExecutionRef.current) return;
+    edlOperationExecutionRef.current = true;
     setEdlScanLoading(true);
     setTask({ name: "扫描 GPT 与分区", kind: "9008 扫描", progress: 24, step: "正在读取各 LUN 主 GPT", status: "running", deviceName: resultTarget.deviceName });
     try {
@@ -2375,6 +2478,7 @@ export function App() {
       setResult({ title: "9008 分区扫描失败", detail: formatTaskError(error), kind: "9008 分区扫描", tone: "warning", deviceName: resultTarget.deviceName });
       showToast(error.message || "GPT 分区扫描失败", "warning");
     } finally {
+      edlOperationExecutionRef.current = false;
       setEdlScanLoading(false);
     }
   };
@@ -2388,10 +2492,22 @@ export function App() {
       showToast("当前分区扫描结果无效，请重新完成硬件复核和扫描", "warning");
       return;
     }
+    if (edlOperationExecutionRef.current) return;
+    edlOperationExecutionRef.current = true;
     let outputRoot = "/备份目录";
     if (runtimeApi) {
-      const selection = await runtimeApi.system.selectFile({ properties: ["openDirectory", "createDirectory"] });
-      if (selection.canceled || !selection.paths[0]) return;
+      let selection;
+      try {
+        selection = await runtimeApi.system.selectFile({ properties: ["openDirectory", "createDirectory"] });
+      } catch (error) {
+        edlOperationExecutionRef.current = false;
+        showToast(error.message || "无法打开备份目录选择器", "warning");
+        return;
+      }
+      if (selection.canceled || !selection.paths[0]) {
+        edlOperationExecutionRef.current = false;
+        return;
+      }
       outputRoot = selection.paths[0];
     }
     setEdlBackupRunning(true);
@@ -2411,6 +2527,7 @@ export function App() {
       setResult(taskResult);
       showToast(error.message || `9008 备份失败，${backupCleanupDetail(error)}`, "warning");
     } finally {
+      edlOperationExecutionRef.current = false;
       setEdlBackupRunning(false);
     }
   };
@@ -2469,8 +2586,8 @@ export function App() {
       showToast("当前 9008 刷写上下文已失效，请重新扫描并选择镜像", "warning");
       return;
     }
-    if (edlPartitionFlashExecutionRef.current) return;
-    edlPartitionFlashExecutionRef.current = true;
+    if (edlOperationExecutionRef.current) return;
+    edlOperationExecutionRef.current = true;
     setModal(null);
     setEdlFlashRunning(true);
     setTask({ name: `9008 刷入 ${flashInspection.partition?.name || edlFlashPartitionId}`, kind: "9008 分区刷写", progress: 18, step: "正在写入分区，任务不可取消", status: "running", deviceName: resultTarget.deviceName });
@@ -2492,7 +2609,7 @@ export function App() {
       setResult(taskResult);
       showToast(error.message || "刷写失败，请手动长按电源键重启", "warning");
     } finally {
-      edlPartitionFlashExecutionRef.current = false;
+      edlOperationExecutionRef.current = false;
       setEdlFlashRunning(false);
     }
   };
@@ -2571,8 +2688,8 @@ export function App() {
       showToast("整包刷写上下文不完整，请重新选择目录并主动选择刷后动作", "warning");
       return;
     }
-    if (edlBuildExecutionRef.current) return;
-    edlBuildExecutionRef.current = true;
+    if (edlOperationExecutionRef.current) return;
+    edlOperationExecutionRef.current = true;
     setModal(null);
     setEdlBuildRunning(true);
     setTask({ name: `9008 整包刷入 ${model.code}`, kind: "9008 整包刷写", progress: 12, step: "正在执行 QIL 整包写入，任务不可取消", status: "running", deviceName: resultTarget.deviceName });
@@ -2595,7 +2712,7 @@ export function App() {
       setResult(taskResult);
       showToast(error.message || "整包刷写失败，请手动长按电源键重启", "warning");
     } finally {
-      edlBuildExecutionRef.current = false;
+      edlOperationExecutionRef.current = false;
       setEdlBuildRunning(false);
     }
   };

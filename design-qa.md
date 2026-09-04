@@ -564,6 +564,14 @@
 - The rebuilt Ubuntu package passed the approved WSL2 `Ubuntu-26.04` environment on Ubuntu 26.04.1 LTS x64: the desktop process remained alive for 15 seconds, a second launch reused the primary instance, and ADB, Fastboot, scrcpy and QIL all started without missing host libraries. The product baseline remains Ubuntu 22.04+ x64; USB is not passed through in WSL2, so Linux device-side acceptance remains pending.
 - Final Windows SHA-256 is `9dde0784c5ad7e868b87e950ea14806f8a304b40eff07cfe58fa826fdcd6a3a3` (171,538,786 bytes). Final Ubuntu SHA-256 is `3d377ee3a698d92afe2428858bdfc5126b999b27d0103567091f85535b8bcea1` (173,695,782 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Device-level operation mutual-exclusion iteration
+
+- Fastboot flash and reboot now share one synchronous renderer operation guard. While either action is active, image selection, partition editing, slot controls, flash submission and all four reboot targets are disabled together, matching the existing main-process same-device mutex instead of letting the user submit a request that can only be rejected later.
+- Sahara/Firehose probe, GPT scan, full backup, partition flash and full-package flash now share one renderer-side 9008 execution boundary. Every 9008 subpage derives one `edlBusy` state, prevents tab switching and disables all competing device-I/O controls while an operation runs; the process-level global single-9008 coordinator remains the authoritative fallback.
+- Wireless pairing/connection, favorite reconnect, file-push collision decisions, projection controls, Programmer probe, tool migration, first-run persistence, risk persistence and Ubuntu terminal launch also reject repeated confirmation events before the first asynchronous boundary.
+- The complete Node + Sites and packaged-release suite passes 264/264; full `npm audit`, including development dependencies, reports zero vulnerabilities. The rebuilt Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and four-tool smoke.
+- Final Windows SHA-256 is `3151a96895dd86cfae0bec49265476b7b550fbc708a1f366160805b77b5c337f` (171,538,530 bytes). Final Ubuntu SHA-256 is `a1d12b2176bf7d1ada0f02fb75e59f92d29a0a414bf962f57afab3e6cc63191d` (173,699,392 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed
