@@ -2105,7 +2105,7 @@ export function App() {
       return;
     }
     if (decision === "skip" || decision === "cancel") {
-      setResult({ title: decision === "skip" ? "已跳过同名文件" : "文件推送已取消", detail: `${plan.filename} · /sdcard/Download`, tone: "neutral", deviceName: resultTarget.deviceName });
+      setResult({ title: decision === "skip" ? "已跳过同名文件" : "文件推送已取消", detail: `${plan.filename} · /sdcard/Download`, kind: "ADB 文件传输", tone: "neutral", deviceName: resultTarget.deviceName });
       showToast(decision === "skip" ? "已跳过当前文件" : "已取消文件推送", "neutral");
       return;
     }
@@ -2113,7 +2113,7 @@ export function App() {
     try {
       const response = runtimeApi ? await runtimeApi.adb.pushDownload({ serial: plan.target.serial, filePath: plan.localPath, decision }) : await new Promise((resolve) => window.setTimeout(() => resolve({ pushed: true, filename: decision === "rename" ? `示例文件 (1).txt` : plan.filename, destination: `/sdcard/Download/${decision === "rename" ? "示例文件 (1).txt" : plan.filename}` }), 500));
       setTask({ name: `推送 ${response.filename}`, kind: "ADB 文件传输", progress: 100, step: "推送完成", status: "done", deviceName: resultTarget.deviceName });
-      setResult({ title: "文件推送完成", detail: `${targetDevice.name} · ${response.destination}`, deviceName: targetDevice.displayName || targetDevice.name });
+      setResult({ title: "文件推送完成", detail: `${targetDevice.name} · ${response.destination}`, kind: "ADB 文件传输", deviceName: targetDevice.displayName || targetDevice.name });
       showToast(`已推送到 ${response.destination}`);
     } catch (error) {
       setTask(null);
@@ -2125,12 +2125,12 @@ export function App() {
           showToast("设备端刚出现同名文件，请重新选择处理方式", "warning");
           return;
         } catch (refreshError) {
-          setResult({ title: "文件推送已阻断", detail: `${plan.filename} · 无法重新核对 Download 目录：${formatTaskError(refreshError)}`, tone: "warning", deviceName: resultTarget.deviceName });
+          setResult({ title: "文件推送已阻断", detail: `${plan.filename} · 无法重新核对 Download 目录：${formatTaskError(refreshError)}`, kind: "ADB 文件传输", tone: "warning", deviceName: resultTarget.deviceName });
           showToast("无法重新核对 Download 目录，已停止推送", "warning");
           return;
         }
       }
-      setResult({ title: "文件推送失败", detail: `${plan.filename} · ${formatTaskError(error)}`, tone: "warning", deviceName: resultTarget.deviceName });
+      setResult({ title: "文件推送失败", detail: `${plan.filename} · ${formatTaskError(error)}`, kind: "ADB 文件传输", tone: "warning", deviceName: resultTarget.deviceName });
       showToast(error.message || "文件推送失败", "warning");
     }
   };

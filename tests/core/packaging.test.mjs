@@ -17,7 +17,7 @@ import { WINDOWS_REQUIRED_PATHS } from "../../scripts/verify-windows-release.mjs
 import { inspectElfBuffer, UBUNTU_2204_ELF_BASELINE, verifyUbuntu2204Runtime } from "../../scripts/linux-elf-compat.mjs";
 import { verifyFixedRecoveryAssets, verifyProgrammerAssets } from "../../scripts/verify-fixed-assets.mjs";
 import { assertRegularZipEntry, resolveSafeZipEntry } from "../../scripts/safe-extract-zip.mjs";
-import { extractRelativeModuleSpecifiers, FORBIDDEN_PACKAGED_BUILD_DEPENDENCIES, REQUIRED_ADB_WIRELESS_MARKERS, REQUIRED_APK_LAUNCH_MARKERS, REQUIRED_APK_PREVIEW_MARKERS, REQUIRED_DESKTOP_MARKERS, REQUIRED_DISCOVERY_TIMEOUT_MARKERS, REQUIRED_EDL_ENTRY_GUARD_MARKERS, REQUIRED_FASTBOOT_FLASH_PREFLIGHT_MARKERS, REQUIRED_FASTBOOT_INFO_MARKERS, REQUIRED_FASTBOOT_RECONNECT_MARKERS, REQUIRED_FIXED_RECOVERY_ASSET_MARKERS, REQUIRED_QIL_BACKUP_VERIFY_MARKERS, REQUIRED_QIL_LOGICAL_FLASH_MARKERS, REQUIRED_QIL_PACKAGE_SESSION_MARKERS, REQUIRED_QIL_RUNTIME_MARKERS, REQUIRED_RENDERER_MARKERS, REQUIRED_RISK_GATE_MARKERS, REQUIRED_RUNTIME_DEPENDENCY_VERSIONS, REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS, REQUIRED_SHUTDOWN_MARKERS, REQUIRED_TASK_ERROR_MARKERS, REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS, REQUIRED_WINDOWS_DRIVER_INSTALL_MARKERS, REQUIRED_WINDOW_CONTROL_MARKERS, verifyRendererAsar } from "../../scripts/verify-renderer-asar.mjs";
+import { extractRelativeModuleSpecifiers, FORBIDDEN_PACKAGED_BUILD_DEPENDENCIES, REQUIRED_ADB_FILE_PUSH_MARKERS, REQUIRED_ADB_WIRELESS_MARKERS, REQUIRED_APK_LAUNCH_MARKERS, REQUIRED_APK_PREVIEW_MARKERS, REQUIRED_DESKTOP_MARKERS, REQUIRED_DISCOVERY_TIMEOUT_MARKERS, REQUIRED_EDL_ENTRY_GUARD_MARKERS, REQUIRED_FASTBOOT_FLASH_PREFLIGHT_MARKERS, REQUIRED_FASTBOOT_INFO_MARKERS, REQUIRED_FASTBOOT_RECONNECT_MARKERS, REQUIRED_FIXED_RECOVERY_ASSET_MARKERS, REQUIRED_QIL_BACKUP_VERIFY_MARKERS, REQUIRED_QIL_LOGICAL_FLASH_MARKERS, REQUIRED_QIL_PACKAGE_SESSION_MARKERS, REQUIRED_QIL_RUNTIME_MARKERS, REQUIRED_RENDERER_MARKERS, REQUIRED_RISK_GATE_MARKERS, REQUIRED_RUNTIME_DEPENDENCY_VERSIONS, REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS, REQUIRED_SHUTDOWN_MARKERS, REQUIRED_TASK_ERROR_MARKERS, REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS, REQUIRED_WINDOWS_DRIVER_INSTALL_MARKERS, REQUIRED_WINDOW_CONTROL_MARKERS, verifyRendererAsar } from "../../scripts/verify-renderer-asar.mjs";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(testDirectory, "../..");
@@ -165,6 +165,9 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
   for (const marker of ["requireAdbWirelessSuccess", "ADB_WIRELESS_FAILED", "successfully paired to", "already )?connected to"]) {
     assert.ok(REQUIRED_ADB_WIRELESS_MARKERS.includes(marker), marker);
   }
+  for (const marker of ["requireAdbPushSuccess", "ADB_PUSH_FAILED", "ADB 文件推送未返回明确成功结果", "failed to copy", "0 files? pushed"]) {
+    assert.ok(REQUIRED_ADB_FILE_PUSH_MARKERS.includes(marker), marker);
+  }
   for (const marker of ["resolveApkIcon", "adaptive-icon", "layer-list", "data:image/svg+xml;base64", "signatureMatch", "selectInstalledApkPath"]) {
     assert.ok(REQUIRED_APK_PREVIEW_MARKERS.includes(marker), marker);
   }
@@ -201,6 +204,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     assert.deepEqual(result.riskGateEntries, ["/desktop/ipc.mjs", "/desktop/preload.cjs", "/desktop/core/risk-consent-policy.mjs", "/desktop/core/qil-service.mjs"]);
     assert.equal(result.apkServiceEntry, "/desktop/core/adb-service.mjs");
     assert.deepEqual(result.adbWirelessMarkers, [...REQUIRED_ADB_WIRELESS_MARKERS]);
+    assert.deepEqual(result.adbFilePushMarkers, [...REQUIRED_ADB_FILE_PUSH_MARKERS]);
     assert.deepEqual(result.apkPreviewEntries, ["/desktop/core/apk-service.mjs", "/desktop/core/apk-icon.mjs"]);
     assert.deepEqual(result.apkPreviewDependencyEntries, [
       "/node_modules/app-info-parser/dist/app-info-parser.min.js",

@@ -379,6 +379,18 @@ test("session task results retain every parallel completion and clear matching n
   assert.match(styles, /\.result-list\s*\{[^}]*overflow-y:\s*auto/);
 });
 
+test("ADB file-push outcomes keep a stable task type in the session result", async () => {
+  const source = await readFile(path.join(projectDirectory, "src/App.jsx"), "utf8");
+  for (const pattern of [
+    /title: decision === "skip" \? "已跳过同名文件" : "文件推送已取消"[\s\S]{0,400}?kind: "ADB 文件传输"/,
+    /title: "文件推送完成"[\s\S]{0,400}?kind: "ADB 文件传输"/,
+    /title: "文件推送已阻断"[\s\S]{0,400}?kind: "ADB 文件传输"/,
+    /title: "文件推送失败"[\s\S]{0,400}?kind: "ADB 文件传输"/,
+  ]) {
+    assert.match(source, pattern);
+  }
+});
+
 test("mirror UI maps wireless defaults and all required scrcpy options", async () => {
   const source = await readFile(path.join(projectDirectory, "src/App.jsx"), "utf8");
 

@@ -514,6 +514,14 @@
 - The final Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, Ubuntu 22.04 ELF-baseline and ADB/Fastboot/scrcpy/QIL smoke. USB remains unavailable in WSL, so Linux device-side acceptance is still pending.
 - Final Windows SHA-256 is `925014863d7df73a2a9927684be2d68ee9e70829f7d12bc95e3105f7231e9bd1` (171,538,256 bytes). Final Ubuntu SHA-256 is `f4c786ba4179391019ceffeef4d6b40db69df69fb8226534bca12def0606baf4` (173,695,360 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## ADB file-push semantic-result release iteration
+
+- ADB file transfer no longer treats process exit code 0 as sufficient proof of success. The service requires a positive non-zero `file(s) pushed` summary and rejects `failed to copy`, `0 files pushed`, or ambiguous output with `ADB_PUSH_FAILED` while preserving the full tool output for the result page.
+- Completed, failed, blocked, skipped, and cancelled push outcomes now retain one stable task type, `ADB 文件传输`, so the session result page does not substitute a result title for the requested task category.
+- Both packaged `app.asar` files must contain the semantic push gate. The complete Node + Sites and packaged-release suite passes 249/249; full `npm audit`, including development dependencies, remains at zero vulnerabilities.
+- The Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, Ubuntu 22.04 ELF-baseline, and ADB/Fastboot/scrcpy/QIL smoke. USB remains unavailable in WSL, so Linux device-side acceptance remains pending.
+- Final Windows SHA-256 is `d7557ba3c53830b45af130c2c8b2486d5c9211565122f80bd27155dc43fbaac4` (171,538,479 bytes). Final Ubuntu SHA-256 is `eaabaf68406aea5d44aaccce32ab573e7be7c1298d8364abec96e3a87cb0f5e2` (173,695,242 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed

@@ -66,6 +66,14 @@ export const REQUIRED_DESKTOP_MARKERS = Object.freeze([
   "Texture:",
 ]);
 
+export const REQUIRED_ADB_FILE_PUSH_MARKERS = Object.freeze([
+  "requireAdbPushSuccess",
+  "ADB_PUSH_FAILED",
+  "ADB 文件推送未返回明确成功结果",
+  "failed to copy",
+  "0 files? pushed",
+]);
+
 export const REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS = Object.freeze([
   "投屏基础控制",
   "结束当前设备投屏",
@@ -369,6 +377,7 @@ export async function verifyRendererAsar(asarPath, {
   riskGateMarkers = REQUIRED_RISK_GATE_MARKERS,
   apkLaunchMarkers = REQUIRED_APK_LAUNCH_MARKERS,
   adbWirelessMarkers = REQUIRED_ADB_WIRELESS_MARKERS,
+  adbFilePushMarkers = REQUIRED_ADB_FILE_PUSH_MARKERS,
   adbLogCleanupMarkers = REQUIRED_ADB_LOG_CLEANUP_MARKERS,
   apkPreviewMarkers = REQUIRED_APK_PREVIEW_MARKERS,
   fastbootReconnectMarkers = REQUIRED_FASTBOOT_RECONNECT_MARKERS,
@@ -452,6 +461,8 @@ export async function verifyRendererAsar(asarPath, {
   if (missingApkLaunch.length > 0) throw new Error(`应用包缺少指定用户空间 APK 自动启动：${missingApkLaunch.join("；")}`);
   const missingAdbWireless = adbWirelessMarkers.filter((marker) => !apkService.includes(Buffer.from(marker)));
   if (missingAdbWireless.length > 0) throw new Error(`应用包缺少无线 ADB 结果校验：${missingAdbWireless.join("；")}`);
+  const missingAdbFilePush = adbFilePushMarkers.filter((marker) => !apkService.includes(Buffer.from(marker)));
+  if (missingAdbFilePush.length > 0) throw new Error(`应用包缺少 ADB 文件推送结果校验：${missingAdbFilePush.join("；")}`);
   const missingAdbLogCleanup = adbLogCleanupMarkers.filter((marker) => !apkService.includes(Buffer.from(marker)));
   if (missingAdbLogCleanup.length > 0) throw new Error(`应用包缺少自有 ADB Server 日志隔离与清理：${missingAdbLogCleanup.join("；")}`);
   const apkPreviewEntries = ["desktop/core/apk-service.mjs", "desktop/core/apk-icon.mjs"].map((entry) => {
@@ -570,6 +581,7 @@ export async function verifyRendererAsar(asarPath, {
     apkServiceEntry: `/${apkServiceEntry}`,
     apkLaunchMarkers: [...apkLaunchMarkers],
     adbWirelessMarkers: [...adbWirelessMarkers],
+    adbFilePushMarkers: [...adbFilePushMarkers],
     adbLogCleanupMarkers: [...adbLogCleanupMarkers],
     apkPreviewEntries: apkPreviewEntries.map(({ entry }) => `/${entry}`),
     apkPreviewDependencyEntries: apkPreviewDependencyPaths,

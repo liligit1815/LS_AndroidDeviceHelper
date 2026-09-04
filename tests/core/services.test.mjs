@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { EventEmitter, once } from "node:events";
 import { PassThrough } from "node:stream";
-import { AdbService, parseAdbClientProtocolVersion, parseAndroidUsers, requireAdbInstallSuccess, requireAdbLaunchSuccess, requireAdbWirelessSuccess, resolveDownloadFilename } from "../../desktop/core/adb-service.mjs";
+import { AdbService, parseAdbClientProtocolVersion, parseAndroidUsers, requireAdbInstallSuccess, requireAdbLaunchSuccess, requireAdbPushSuccess, requireAdbWirelessSuccess, resolveDownloadFilename } from "../../desktop/core/adb-service.mjs";
 import { parseInstalledPackageOutput, selectInstalledApkPath } from "../../desktop/core/apk-service.mjs";
 import { FastbootService, parseFastbootPartitionSize, requireFastbootCommandSuccess, resolveFlashTargets } from "../../desktop/core/fastboot-service.mjs";
 import { buildScrcpyArgs, drainScrcpyOutput, ScrcpyService } from "../../desktop/core/scrcpy-service.mjs";
@@ -63,6 +63,22 @@ test("ADB install rejects a textual failure even when the process exits successf
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
+});
+
+test("ADB file push requires a positive transfer summary and rejects exit-zero failure text", () => {
+  assert.match(requireAdbPushSuccess({ exitCode: 0, stdout: "sample.bin: 1 file pushed, 0 skipped. 24.0 MB/s", stderr: "" }), /1 file pushed/);
+  assert.throws(
+    () => requireAdbPushSuccess({ exitCode: 0, stdout: "", stderr: "adb: error: failed to copy 'sample.bin'" }),
+    (error) => error.code === "ADB_PUSH_FAILED" && /failed to copy/.test(error.output),
+  );
+  assert.throws(
+    () => requireAdbPushSuccess({ exitCode: 0, stdout: "0 files pushed", stderr: "" }),
+    (error) => error.code === "ADB_PUSH_FAILED",
+  );
+  assert.throws(
+    () => requireAdbPushSuccess({ exitCode: 0, stdout: "transfer complete", stderr: "" }),
+    (error) => error.code === "ADB_PUSH_FAILED" && /未返回明确成功结果/.test(error.message),
+  );
 });
 
 test("ADB auto-launch starts the parsed component in the selected Android user", async () => {

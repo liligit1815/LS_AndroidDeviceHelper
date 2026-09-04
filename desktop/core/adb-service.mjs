@@ -74,6 +74,19 @@ export function requireAdbInstallSuccess(result) {
   return output;
 }
 
+export function requireAdbPushSuccess(result) {
+  const output = `${result?.stdout ?? ""}\n${result?.stderr ?? ""}`.trim();
+  const failed = /(?:^|\r?\n)\s*(?:adb:\s*)?error\s*:|\bfailed to copy\b|\b0 files? pushed\b/i.test(output);
+  const succeeded = /\b[1-9]\d* files? pushed\b/i.test(output);
+  if (failed || !succeeded) {
+    const error = new Error(`ADB 文件推送未返回明确成功结果：${output || "ADB 未返回推送结果"}`);
+    error.code = "ADB_PUSH_FAILED";
+    error.output = output;
+    throw error;
+  }
+  return output;
+}
+
 export function requireAdbLaunchSuccess(method, result) {
   const output = `${result?.stdout ?? ""}\n${result?.stderr ?? ""}`.trim();
   const patterns = {
@@ -325,7 +338,7 @@ export class AdbService {
     if (resolved.action !== "push") return { ...plan, ...resolved, pushed: false };
     const destination = `/sdcard/Download/${resolved.filename}`;
     const result = await this.execute(["-s", plan.serial, "push", plan.localPath, destination], { timeoutMs: 60 * 60_000 });
-    return { ...plan, ...resolved, destination, pushed: true, output: `${result.stdout}\n${result.stderr}`.trim() };
+    return { ...plan, ...resolved, destination, pushed: true, output: requireAdbPushSuccess(result) };
   }
 
   async installApk({ serial, apkPath, options = {}, packageName, launcherActivity }) {
