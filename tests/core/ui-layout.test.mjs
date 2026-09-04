@@ -16,6 +16,14 @@ test("mirror is contained in ADB instead of occupying a primary navigation item"
   assert.match(source, /USB \/ 无线局域网投屏/);
 });
 
+test("visible product branding uses the confirmed AndroidDrviceHelper name", async () => {
+  const source = await readFile(path.join(projectDirectory, "src/App.jsx"), "utf8");
+  assert.match(source, /<strong>AndroidDrviceHelper<\/strong>/);
+  assert.match(source, /<small>AndroidDrviceHelper · \{badge\}<\/small>/);
+  assert.match(source, /alt="AndroidDrviceHelper"/);
+  assert.doesNotMatch(source, /<small>LS AndroidDeviceHelper · \{badge\}<\/small>/);
+});
+
 test("9008 package preflight binds to Firehose authorization and exits the session on product failure", async () => {
   const source = await readFile(path.join(projectDirectory, "src/App.jsx"), "utf8");
   const service = await readFile(path.join(projectDirectory, "desktop/core/qil-service.mjs"), "utf8");
@@ -362,6 +370,8 @@ test("task results retain structured context, complete errors and a copy action"
   assert.match(source, /任务状态/);
   assert.match(source, /设备：\$\{deviceName\}/);
   assert.match(source, /任务类型：\$\{current\.kind/);
+  assert.match(source, /const taskType = result\?\.kind \|\| "任务类型未记录"/);
+  assert.doesNotMatch(source, /const taskType = result\?\.kind \|\| result\?\.title/);
   assert.match(source, /复制详情/);
   assert.match(source, /onShowResult=\{\(selectedResult\) =>/);
   assert.match(styles, /\.task-result-detail p\s*\{[^}]*white-space:\s*pre-wrap/);
@@ -376,6 +386,7 @@ test("session task results retain every parallel completion and clear matching n
   assert.match(source, /results\.map\(\(result\) =>/);
   assert.match(source, /Promise\.all\(notificationIds\.map\(\(notificationId\) => runtimeApi\.system\.clearNotification/);
   assert.match(source, /清除全部/);
+  assert.match(source, /const normalized = setResult\(result\);\s*setNotificationResult\(normalized\);/);
   assert.match(styles, /\.result-list\s*\{[^}]*overflow-y:\s*auto/);
 });
 
@@ -388,6 +399,19 @@ test("ADB file-push outcomes keep a stable task type in the session result", asy
     /title: "文件推送失败"[\s\S]{0,400}?kind: "ADB 文件传输"/,
   ]) {
     assert.match(source, pattern);
+  }
+});
+
+test("every direct session result declares its task type and failure outcomes use warning state", async () => {
+  const source = await readFile(path.join(projectDirectory, "src/App.jsx"), "utf8");
+  const directResults = source.match(/setResult\(\{[^\n]+\}\);/g) || [];
+  assert.ok(directResults.length > 20);
+  for (const result of directResults) assert.match(result, /kind:/, result);
+  for (const title of ["设备重新出现但未授权", "等待设备重新连接超时", "设备已重新连接但无法唯一恢复选择"]) {
+    const result = directResults.find((entry) => entry.includes(`title: "${title}"`));
+    assert.ok(result, title);
+    assert.match(result, /tone: "warning"/, title);
+    assert.match(result, /kind: "Fastboot 重启"/, title);
   }
 });
 

@@ -347,7 +347,7 @@ function AppNav({ active, onSelect }) {
   return (
     <aside className="app-nav">
       <div className="brand">
-        <img src="/assets/ls-logo.png" alt="LS AndroidDeviceHelper" />
+        <img src="/assets/ls-logo.png" alt="AndroidDrviceHelper" />
         <div><strong>AndroidDrviceHelper</strong><span>安卓设备调试助手</span></div>
       </div>
 
@@ -611,7 +611,7 @@ function ModuleHeader({ active, title, copy, badge = "NX809J" }) {
   return (
     <header className="module-header">
       <span className={active === "edl" ? "module-icon danger" : "module-icon"}><ModuleIcon size={25} /></span>
-      <div><small>LS AndroidDeviceHelper · {badge}</small><h1>{title}</h1><p>{copy}</p></div>
+      <div><small>AndroidDrviceHelper · {badge}</small><h1>{title}</h1><p>{copy}</p></div>
       <span className={`module-status ${active === "edl" ? "warning" : ""}`}><i />{active === "edl" ? "已支持机型" : "设备在线"}</span>
     </header>
   );
@@ -751,7 +751,7 @@ function RiskConsentModal({ appVersion, onConfirm, onDecline }) {
 function TaskResultModal({ result, device: _device, onClose, onCopy, onCopyEdlCandidate }) {
   const status = result?.status || (result?.tone === "warning" ? "失败" : "成功");
   const deviceName = result?.deviceName || "未记录";
-  const taskType = result?.kind || result?.title || "未记录";
+  const taskType = result?.kind || "任务类型未记录";
   return (
     <Modal title="任务结果" eyebrow={result?.kind || "本次会话"} onClose={onClose} width={result?.edlHardwareCandidate ? "680px" : "560px"}>
       <div className="task-result-facts"><div><span>任务状态</span><strong>{status}</strong></div><div><span>任务发起设备</span><strong>{deviceName}</strong></div><div><span>任务类型</span><strong>{taskType}</strong></div><div><span>完成时间</span><strong>{result?.completedAtText || "刚刚"}</strong></div></div>
@@ -1417,7 +1417,7 @@ export function App() {
   const [modal, setModal] = useState(null);
   const [task, setTask] = useState(null);
   const [activeTasks, setActiveTasks] = useState([]);
-  const [sessionResults, setSessionResults] = useState(() => desktopMode ? [] : [{ id: "preview-apk-result", title: "APK 安装成功", detail: "com.example.app · 10:24", tone: "success", status: "成功", deviceName: "红魔11 Pro · NX809J", completedAtText: "2026/8/31 10:24:00" }]);
+  const [sessionResults, setSessionResults] = useState(() => desktopMode ? [] : [{ id: "preview-apk-result", title: "APK 安装成功", detail: "com.example.app · 10:24", kind: "APK 安装", tone: "success", status: "成功", deviceName: "红魔11 Pro · NX809J", completedAtText: "2026/8/31 10:24:00" }]);
   const [toast, setToast] = useState(null);
   const [mirrorSessions, setMirrorSessions] = useState([]);
   const [installFile, setInstallFile] = useState(null);
@@ -1578,8 +1578,8 @@ export function App() {
     });
     const unsubscribe = runtimeApi.system.onNotificationOpen?.(({ result }) => {
       if (!result) return;
-      setNotificationResult(result);
-      setResult(result);
+      const normalized = setResult(result);
+      setNotificationResult(normalized);
       setTaskCollapsed(false);
       setModal("task-result");
     });
@@ -1621,7 +1621,7 @@ export function App() {
         const endedSerials = new Set(ended.map((session) => session.serial));
         setMirrorSessions((current) => current.filter((session) => !endedSerials.has(session.serial)));
         if (mirrorSessions.length === ended.length) setTask((current) => current?.kind === "scrcpy" ? null : current);
-        for (const session of ended) setResult({ title: "投屏会话已结束", detail: `${session.serial} · 投屏窗口已关闭或设备已断开`, deviceName: session.deviceName || session.serial });
+        for (const session of ended) setResult({ title: "投屏会话已结束", detail: `${session.serial} · 投屏窗口已关闭或设备已断开`, kind: "设备投屏", tone: "neutral", deviceName: session.deviceName || session.serial });
       } catch {
         // 短暂查询失败不改变会话状态，下一轮继续核对。
       }
@@ -1710,7 +1710,7 @@ export function App() {
     const lines = [
       `任务状态：${status}`,
       `设备：${deviceName}`,
-      `任务类型：${current.kind || current.title || "未记录"}`,
+      `任务类型：${current.kind || "任务类型未记录"}`,
       `结果：${current.title || "未记录"}`,
       `完成时间：${current.completedAtText || "刚刚"}`,
       "",
@@ -1947,7 +1947,7 @@ export function App() {
     if (runtimeApi) await runtimeApi.adb.connect({ host, port: portNumber });
     if (nextFavorites) setWirelessFavorites(nextFavorites);
     setModal(null);
-    setResult({ title: "无线 ADB 连接成功", detail: endpoint, deviceName: note || endpoint });
+    setResult({ title: "无线 ADB 连接成功", detail: endpoint, kind: "无线 ADB 连接", deviceName: note || endpoint });
     showToast(`已连接无线设备 ${String(host).trim()}:${portNumber}`);
     if (runtimeApi) await refreshDevices();
   };
@@ -1957,7 +1957,7 @@ export function App() {
     if (runtimeApi) await runtimeApi.adb.connect({ host: favorite.host, port: favorite.port });
     setWirelessFavorites((current) => upsertWirelessFavorite(current, { ...favorite, lastConnectedAt: new Date().toISOString() }));
     setModal(null);
-    setResult({ title: "无线 ADB 重新连接成功", detail: favorite.endpoint, deviceName: resultTarget.deviceName });
+    setResult({ title: "无线 ADB 重新连接成功", detail: favorite.endpoint, kind: "无线 ADB 连接", deviceName: resultTarget.deviceName });
     showToast(`已重新连接 ${favorite.note || favorite.endpoint}`);
     if (runtimeApi) await refreshDevices();
   };
@@ -2206,7 +2206,7 @@ export function App() {
       setEdlBuildPostAction("");
       setModal(null);
       setTask({ name: "Sahara / Firehose 复核", kind: "9008 探测", progress: 100, step: "硬件复核通过", status: "done", deviceName: resultTarget.deviceName });
-      setResult({ title: "Firehose 硬件复核通过", detail: `${model.code} · ${verification.facts?.hwid || verification.facts?.chipId || verification.facts?.edlChipId || "硬件信息已核验"}`, deviceName: resultTarget.deviceName });
+      setResult({ title: "Firehose 硬件复核通过", detail: `${model.code} · ${verification.facts?.hwid || verification.facts?.chipId || verification.facts?.edlChipId || "硬件信息已核验"}`, kind: "9008 硬件复核", deviceName: resultTarget.deviceName });
       showToast("硬件复核通过，已生成限时 9008 读写授权");
     } catch (error) {
       setEdlVerification(null);
@@ -2243,12 +2243,12 @@ export function App() {
       setEdlFlashImagePath("");
       setEdlFlashInspection(null);
       setTask({ name: "扫描 GPT 与分区", kind: "9008 扫描", progress: 100, step: "分区清单已生成", status: "done", deviceName: resultTarget.deviceName });
-      setResult({ title: "9008 分区扫描完成", detail: `${model.code} · ${scan.numLuns} 个 LUN · ${scan.partitions.length} 个分区`, deviceName: resultTarget.deviceName });
+      setResult({ title: "9008 分区扫描完成", detail: `${model.code} · ${scan.numLuns} 个 LUN · ${scan.partitions.length} 个分区`, kind: "9008 分区扫描", deviceName: resultTarget.deviceName });
       showToast(`已识别 ${scan.partitions.length} 个 GPT 分区`);
     } catch (error) {
       setEdlPartitionScan(null);
       setTask(null);
-      setResult({ title: "9008 分区扫描失败", detail: formatTaskError(error), tone: "warning", deviceName: resultTarget.deviceName });
+      setResult({ title: "9008 分区扫描失败", detail: formatTaskError(error), kind: "9008 分区扫描", tone: "warning", deviceName: resultTarget.deviceName });
       showToast(error.message || "GPT 分区扫描失败", "warning");
     } finally {
       setEdlScanLoading(false);
@@ -2425,7 +2425,7 @@ export function App() {
       setEdlBuildPath("");
       setEdlBuildInspection(null);
       setEdlBuildPostAction("");
-      setResult({ title: "9008 整包校验已阻断", detail: `${model.code} · ${inspection.blockingReason} · 本次 9008 任务已结束，请手动长按电源键重启`, tone: "warning", deviceName: resultTarget.deviceName });
+      setResult({ title: "9008 整包校验已阻断", detail: `${model.code} · ${inspection.blockingReason} · 本次 9008 任务已结束，请手动长按电源键重启`, kind: "9008 整包刷写", tone: "warning", deviceName: resultTarget.deviceName });
       setActive("device");
       showToast(`${inspection.blockingReason}；本次 9008 会话已结束`, "warning");
     } catch (error) {
@@ -2575,13 +2575,13 @@ export function App() {
       const reconnect = await waitForRebootTarget(target, selectedDevice.serial, selectedDevice.usbTopology);
       if (reconnect.state === "unauthorized") {
         setTask(null);
-        setResult({ title: "设备重新出现但未授权", detail: `${reconnect.serial} · 请检查设备端授权提示与连接`, deviceName: resultTarget.deviceName });
+        setResult({ title: "设备重新出现但未授权", detail: `${reconnect.serial} · 请检查设备端授权提示与连接`, kind: "Fastboot 重启", tone: "warning", deviceName: resultTarget.deviceName });
         showToast("设备处于 unauthorized，请检查连接和设备端授权", "warning");
         return;
       }
       if (reconnect.state === "timeout") {
         setTask(null);
-        setResult({ title: "等待设备重新连接超时", detail: `${selectedDevice.name} · ${targetLabels[target]} · 已等待 1 分钟`, deviceName: resultTarget.deviceName });
+        setResult({ title: "等待设备重新连接超时", detail: `${selectedDevice.name} · ${targetLabels[target]} · 已等待 1 分钟`, kind: "Fastboot 重启", tone: "warning", deviceName: resultTarget.deviceName });
         showToast("1 分钟内未检测到目标设备", "warning");
         return;
       }
@@ -2592,12 +2592,12 @@ export function App() {
       } }) : { preferredDevice: true };
       if (!refreshResult?.preferredDevice) {
         setTask(null);
-        setResult({ title: "设备已重新连接但无法唯一恢复选择", detail: `${selectedDevice.name} · ${targetLabels[target]} · 请手动刷新后选择设备`, tone: "warning", deviceName: resultTarget.deviceName });
+        setResult({ title: "设备已重新连接但无法唯一恢复选择", detail: `${selectedDevice.name} · ${targetLabels[target]} · 请手动刷新后选择设备`, kind: "Fastboot 重启", tone: "warning", deviceName: resultTarget.deviceName });
         showToast("设备已重新连接，但无法唯一恢复选择", "warning");
         return;
       }
       setTask({ name: `重启到 ${targetLabels[target]}`, kind: "Fastboot 重启", progress: 100, step: "已重新连接并保持选中", status: "done", deviceName: resultTarget.deviceName });
-      setResult({ title: "Fastboot 重启成功", detail: `${selectedDevice.name} · ${targetLabels[target]} · 已重新连接并保持选中`, deviceName: resultTarget.deviceName });
+      setResult({ title: "Fastboot 重启成功", detail: `${selectedDevice.name} · ${targetLabels[target]} · 已重新连接并保持选中`, kind: "Fastboot 重启", deviceName: resultTarget.deviceName });
       showToast(`设备已进入 ${targetLabels[target]} 并保持选中`);
     } catch (error) {
       setTask(null);
@@ -2633,7 +2633,7 @@ export function App() {
       window.setTimeout(() => setTask((current) => current ? { ...current, progress: 68, step: "正在安装" } : null), 700);
       window.setTimeout(() => {
         setTask({ name: `安装 ${appName}`, kind: "APK 安装", progress: 100, step: "已完成", status: "done", deviceName: targetDevice.displayName || targetName });
-        setResult({ title: "APK 安装成功", detail: `${targetName} · ${appName} · 用户 ${options.user}`, deviceName: targetDevice.displayName || targetName });
+        setResult({ title: "APK 安装成功", detail: `${targetName} · ${appName} · 用户 ${options.user}`, kind: "APK 安装", deviceName: targetDevice.displayName || targetName });
         showToast(`APK 已成功安装到 ${targetName}`);
       }, 1700);
       return;
@@ -2654,7 +2654,7 @@ export function App() {
         launcherActivity: apkInspection?.target?.launcherActivity,
       });
       setTask({ name: `安装 ${appName}`, kind: "APK 安装", progress: 100, step: "已完成", status: "done", deviceName: targetDevice.displayName || targetName });
-      setResult({ title: "APK 安装成功", detail: `${targetName} · ${appName} · 用户 ${options.user}${options.launch ? " · 已自动启动" : ""}`, deviceName: targetDevice.displayName || targetName });
+      setResult({ title: "APK 安装成功", detail: `${targetName} · ${appName} · 用户 ${options.user}${options.launch ? " · 已自动启动" : ""}`, kind: "APK 安装", deviceName: targetDevice.displayName || targetName });
       showToast(`APK 已成功安装到 ${targetName}`);
     } catch (error) {
       setTask(null);
@@ -2676,7 +2676,7 @@ export function App() {
     }
     setMirrorSessions((current) => current.filter((item) => item.serial !== session.serial));
     setTask((current) => current?.kind === "scrcpy" && mirrorSessions.length <= 1 ? null : current);
-    setResult({ title: "投屏会话已结束", detail: `${session.deviceName || session.serial} · ${session.transport === "wireless" ? "无线" : "USB"}`, deviceName: session.deviceName || session.serial });
+    setResult({ title: "投屏会话已结束", detail: `${session.deviceName || session.serial} · ${session.transport === "wireless" ? "无线" : "USB"}`, kind: "设备投屏", tone: "neutral", deviceName: session.deviceName || session.serial });
     showToast("投屏会话已结束", "neutral");
     return true;
   };
@@ -2712,7 +2712,7 @@ export function App() {
       const trackedSession = { ...session, serial: sourceDevice.serial, deviceName: resultTarget.deviceName, transport: sourceDevice.transport || "usb" };
       setMirrorSessions((current) => [...current.filter((item) => item.serial !== trackedSession.serial), trackedSession]);
       setTask({ name: `${sourceDevice.name || "ADB 设备"} 设备投屏`, kind: "scrcpy", progress: 100, step: "会话进行中", status: "running", deviceName: resultTarget.deviceName });
-      setResult({ title: "投屏连接成功", detail: `${sourceDevice.name || "ADB 设备"} · ${transportLabel} · 首帧 ${session.firstFrameMs} ms`, deviceName: resultTarget.deviceName });
+      setResult({ title: "投屏连接成功", detail: `${sourceDevice.name || "ADB 设备"} · ${transportLabel} · 首帧 ${session.firstFrameMs} ms`, kind: "设备投屏", deviceName: resultTarget.deviceName });
       showToast(`投屏首帧已显示（${session.firstFrameMs} ms）`);
     } catch (error) {
       setTask(null);
@@ -2797,7 +2797,7 @@ export function App() {
       setSelected(mappedDevice.id);
       setDeviceDetails({ ...deviceDetails, ...info, model: deviceDetails?.model || sourceDevice.name });
       setTask({ name: "Fastboot 设备已关联", kind: "模式切换", progress: 100, step: info?.mode === "fastbootd" ? "Fastbootd" : "Bootloader Fastboot", status: "done", deviceName: resultTarget.deviceName });
-      setResult({ title: "Fastboot 设备已关联", detail: `${sourceDevice.name} · ${candidate.serial}`, deviceName: resultTarget.deviceName });
+      setResult({ title: "Fastboot 设备已关联", detail: `${sourceDevice.name} · ${candidate.serial}`, kind: "模式切换", deviceName: resultTarget.deviceName });
       setActive("fastboot");
       showToast("已自动关联同一物理设备");
     } catch (error) {
@@ -2849,7 +2849,7 @@ export function App() {
       setSelected(mappedDevice.id);
       setDeviceDetails({ serial: edlDevice.id, mode: "edl", model: supportedModel.code });
       setTask({ name: "9008 设备已关联", kind: "模式切换", progress: 100, step: "等待 Sahara / Firehose 复核", status: "done", deviceName: resultTarget.deviceName });
-      setResult({ title: "9008 设备已关联", detail: `${supportedModel.code} · ${edlDevice.port || edlDevice.id}`, deviceName: resultTarget.deviceName });
+      setResult({ title: "9008 设备已关联", detail: `${supportedModel.code} · ${edlDevice.port || edlDevice.id}`, kind: "模式切换", deviceName: resultTarget.deviceName });
       setActive("edl");
       showToast("已关联 9008 设备，请继续 Programmer 握手");
     } catch (error) {

@@ -49,3 +49,12 @@ test("neutral and failed results keep explicit user-facing states", () => {
   assert.equal(neutral.status, "完成");
   assert.equal(failed.status, "失败");
 });
+
+test("a missing task type is reported as unknown instead of reusing the result title", () => {
+  const normalized = normalizeSessionResult({ title: "等待设备重新连接超时", tone: "warning" }, {
+    idFactory: () => "missing-kind",
+    now: fixedNow,
+  });
+  assert.equal(normalized.kind, "任务类型未记录");
+  assert.notEqual(normalized.kind, normalized.title);
+});

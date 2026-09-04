@@ -522,6 +522,15 @@
 - The Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, Ubuntu 22.04 ELF-baseline, and ADB/Fastboot/scrcpy/QIL smoke. USB remains unavailable in WSL, so Linux device-side acceptance remains pending.
 - Final Windows SHA-256 is `d7557ba3c53830b45af130c2c8b2486d5c9211565122f80bd27155dc43fbaac4` (171,538,479 bytes). Final Ubuntu SHA-256 is `eaabaf68406aea5d44aaccce32ab573e7be7c1298d8364abec96e3a87cb0f5e2` (173,695,242 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Session-result semantics and visible-brand alignment iteration
+
+- Every direct session-result branch now records an explicit task type. Wireless ADB, APK install, projection, mode switching, Fastboot reboot, Firehose verification, partition scanning and 9008 package preflight no longer rely on the result title as an implicit category.
+- Fastboot post-reboot `unauthorized`, timeout and ambiguous-reselection outcomes now carry warning tone and failed status. A normally ended projection uses the neutral completed state. Notification clicks normalize the same result before opening it, so the modal and retained session history cannot diverge.
+- Malformed or legacy notification data without a task type displays `任务类型未记录`; it never presents the result title as if it were the requested task category. Both packaged `app.asar` files require this marker.
+- The remaining visible module-header brand and logo alternative text now use the confirmed `AndroidDrviceHelper` name. Compatibility-sensitive backup directory and manifest identifiers were intentionally preserved.
+- The complete Node + Sites and packaged-release suite passes 252/252; full `npm audit`, including development dependencies, remains at zero vulnerabilities. The rebuilt Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, Ubuntu 22.04 ELF-baseline and four-tool smoke.
+- Final Windows SHA-256 is `ced6ade99740bbb7c75fbfc368a51a9c6e9625b39695d7c92ecef308285e4685` (171,538,893 bytes). Final Ubuntu SHA-256 is `55f22ed247d513cac198b068e60115a0af9e60dfae43e1c2b75e1d9010bc56b2` (173,701,748 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed

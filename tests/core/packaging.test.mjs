@@ -106,6 +106,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     "SHA-256 自动复核完成",
     "清除全部",
     "任务结果缺少唯一标识",
+    "任务类型未记录",
     "关闭到系统托盘",
     "已重新连接并保持选中",
     "lsadh:device-discovery-partial",

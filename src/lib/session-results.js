@@ -19,6 +19,7 @@ export function normalizeSessionResult(input, {
     ...input,
     id,
     notificationId,
+    kind: input.kind || "任务类型未记录",
     tone,
     status: input.status || (tone === "warning" ? "失败" : tone === "neutral" ? "完成" : "成功"),
     deviceName: input.deviceName || fallbackDeviceName,
