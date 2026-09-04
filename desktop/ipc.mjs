@@ -10,10 +10,15 @@ import { authorizeAdbEdlEntry } from "./core/edl-entry-policy.mjs";
 import { assertRiskConsent, clearRiskConsent, confirmRiskConsent, readRiskConsent } from "./core/risk-consent-policy.mjs";
 import { WindowsDriverService } from "./core/windows-driver-service.mjs";
 import { WindowsUsbDiagnosticsService } from "./core/windows-usb-diagnostics.mjs";
+import { closeAllNotifications, closeNotification } from "./core/notification-lifecycle.mjs";
 import { requireSerial } from "./core/validators.mjs";
 import { openUbuntuTerminal } from "./core/linux-terminal.mjs";
 
 const desktopNotifications = new Map();
+
+export function closeAllDesktopNotifications() {
+  return closeAllNotifications(desktopNotifications);
+}
 
 const DRIVER_PATHS = Object.freeze({
   win32: {
@@ -146,7 +151,7 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   });
   register(ipcMain, "system:notify", async ({ id, title, body, result }) => {
     const notificationId = String(id || randomUUID());
-    desktopNotifications.get(notificationId)?.close();
+    closeNotification(desktopNotifications, notificationId);
     const notification = new Notification({
       title: String(title || "AndroidDrviceHelper"),
       body: String(body || "任务状态已更新"),
@@ -164,8 +169,7 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   });
   register(ipcMain, "system:clear-notification", async ({ id }) => {
     const notificationId = String(id || "");
-    desktopNotifications.get(notificationId)?.close();
-    desktopNotifications.delete(notificationId);
+    closeNotification(desktopNotifications, notificationId);
     return { cleared: true };
   });
   register(ipcMain, "system:drivers-status", async () => {

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Tray } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { registerIpcHandlers } from "./ipc.mjs";
+import { closeAllDesktopNotifications, registerIpcHandlers } from "./ipc.mjs";
 import { ServiceRegistry } from "./core/service-registry.mjs";
 import { readDesktopSettings } from "./core/settings-store.mjs";
 import { detectHostSupport } from "./core/platform-support.mjs";
@@ -92,6 +92,7 @@ async function requestQuit() {
       quitInProgress = false;
       return;
     }
+    closeAllDesktopNotifications();
     allowQuit = true;
     app.quit();
   } catch (error) {

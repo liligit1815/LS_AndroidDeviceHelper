@@ -121,6 +121,9 @@ export const REQUIRED_SHUTDOWN_MARKERS = Object.freeze([
   "registry.coordinator.pauseNewTasks()",
   "工具目录设置回退失败",
   "this.pauseDepth = Math.max(0, this.pauseDepth - 1)",
+  "closeAllDesktopNotifications",
+  "closeAllNotifications(desktopNotifications)",
+  "removeAllListeners?.(\"click\")",
 ]);
 
 export const REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS = Object.freeze([
@@ -441,7 +444,7 @@ export async function verifyRendererAsar(asarPath, {
   });
   const missingScrcpyControls = scrcpyMultiSessionControlMarkers.filter((marker) => !bundles.some((bundle) => bundle.includes(Buffer.from(marker))) && !scrcpyControlEntries.some(({ content }) => content.includes(Buffer.from(marker))));
   if (missingScrcpyControls.length > 0) throw new Error(`应用包缺少多设备投屏与基础控制：${missingScrcpyControls.join("；")}`);
-  const shutdownEntries = ["desktop/core/command-runner.mjs", "desktop/core/task-coordinator.mjs", "desktop/core/service-registry.mjs", "desktop/ipc.mjs", "desktop/main.mjs"].map((entry) => {
+  const shutdownEntries = ["desktop/core/command-runner.mjs", "desktop/core/task-coordinator.mjs", "desktop/core/service-registry.mjs", "desktop/core/notification-lifecycle.mjs", "desktop/ipc.mjs", "desktop/main.mjs"].map((entry) => {
     const archiveEntry = archiveEntries.find(({ normalizedEntry }) => normalizedEntry === `/${entry}`)?.archiveEntry;
     if (!archiveEntry) throw new Error(`应用包中未找到退出监管模块：${entry}`);
     return { entry, content: extractFile(archive, archiveEntry.replace(/^[\\/]/, "")) };

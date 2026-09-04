@@ -136,7 +136,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
   for (const marker of ["投屏基础控制", "结束当前设备投屏", "横竖屏切换", "进入全屏", "scrcpy:control", "this.sessions.set(target", "rotate-display", "toggle-fullscreen", "reconfigure(serial, action)", "--longpress", "KEYCODE_POWER", "drainScrcpyOutput(handle.process)", "mirrorTaskIds.get(serial)", "mirrorTaskIds.has(serial)", "任务名额保持占用"]) {
     assert.ok(REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["terminateAllCommands", "SIGKILL", "registry.shutdown", "waitForRuns", "pendingTasks", "任务清理流程尚未结束", "无法安全退出", "requestSingleInstanceLock", "second-instance", "revealExistingWindow", "type: \"tool-migration\"", "存在执行中任务，请等待全部任务结束后再迁移工具目录", "registry.coordinator.pauseNewTasks()", "工具目录设置回退失败", "this.pauseDepth = Math.max(0, this.pauseDepth - 1)"]) {
+  for (const marker of ["terminateAllCommands", "SIGKILL", "registry.shutdown", "waitForRuns", "pendingTasks", "任务清理流程尚未结束", "无法安全退出", "requestSingleInstanceLock", "second-instance", "revealExistingWindow", "type: \"tool-migration\"", "存在执行中任务，请等待全部任务结束后再迁移工具目录", "registry.coordinator.pauseNewTasks()", "工具目录设置回退失败", "this.pauseDepth = Math.max(0, this.pauseDepth - 1)", "closeAllDesktopNotifications", "closeAllNotifications(desktopNotifications)", "removeAllListeners?.(\"click\")"]) {
     assert.ok(REQUIRED_SHUTDOWN_MARKERS.includes(marker), marker);
   }
   for (const marker of ["MIGRATION_UNSAFE_SOURCE_LINK", "MIGRATION_UNSAFE_TARGET_LINK", "MIGRATION_FILE_CONFLICT", "realpath(initial.source)", "constants.O_NOFOLLOW", "constants.O_EXCL", "sameFileIdentity", "await rename(temporary, destination)"]) {
@@ -198,10 +198,11 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     assert.ok(result.taskErrorEntries.includes("/desktop/ipc.mjs"), platformDirectory);
     assert.ok(result.mainProcessModuleEntries.includes("/shared/first-run.js"), platformDirectory);
     assert.ok(result.mainProcessModuleEdges.some((edge) => edge.importer === "/desktop/core/risk-consent-policy.mjs" && edge.target === "/shared/first-run.js"), platformDirectory);
+    assert.ok(result.mainProcessModuleEdges.some((edge) => edge.importer === "/desktop/ipc.mjs" && edge.target === "/desktop/core/notification-lifecycle.mjs"), platformDirectory);
     assert.equal(result.desktopEntry, "/desktop/core/scrcpy-service.mjs");
     assert.deepEqual(result.ubuntuTerminalEntries, ["/desktop/ipc.mjs", "/desktop/core/linux-terminal.mjs"]);
     assert.deepEqual(result.scrcpyControlEntries, ["/desktop/core/scrcpy-service.mjs", "/desktop/ipc.mjs", "/desktop/preload.cjs"]);
-    assert.deepEqual(result.shutdownEntries, ["/desktop/core/command-runner.mjs", "/desktop/core/task-coordinator.mjs", "/desktop/core/service-registry.mjs", "/desktop/ipc.mjs", "/desktop/main.mjs"]);
+    assert.deepEqual(result.shutdownEntries, ["/desktop/core/command-runner.mjs", "/desktop/core/task-coordinator.mjs", "/desktop/core/service-registry.mjs", "/desktop/core/notification-lifecycle.mjs", "/desktop/ipc.mjs", "/desktop/main.mjs"]);
     assert.equal(result.toolMigrationSafetyEntry, "/desktop/core/tool-migration-service.mjs");
     assert.deepEqual(result.toolMigrationSafetyMarkers, [...REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS]);
     assert.deepEqual(result.windowControlEntries, ["/desktop/main.mjs", "/desktop/ipc.mjs", "/desktop/preload.cjs", "/desktop/core/window-control.mjs"]);

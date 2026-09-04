@@ -596,4 +596,12 @@
 - USB was not passed through, so installed-path discovery truthfully returned zero ADB, Fastboot and QIL devices. After acceptance, a simulated removal proved that only AndroidDrviceHelper and the newly installed `libxss1` would be removed; both were then removed and the installation directory and test processes were confirmed absent.
 - The complete Node + Sites and packaged-release suite passes 271/271. Release artifacts are unchanged: Windows SHA-256 remains `89c146212c18d00100fcc4b09dcdd01887dbd4e5fb319f89e8ebde9c482f5046`; Ubuntu SHA-256 remains `b35df065a086887ed088b996dff521a0ee19bc123147928a2a4cf591708657f2`.
 
+## Notification invalidation and shutdown cleanup
+
+- Clearing retained session results now removes each matching desktop notification from the application registry, detaches its click handler, and only then closes the operating-system notification. A stale notification can no longer reopen a result that the user deleted.
+- A successful tray-exit shutdown closes and invalidates every remaining notification after all supervised processes and task cleanup have finished. If process or task cleanup cannot complete, the application stays running and notifications remain available with the retained results.
+- Both final packaged applications must contain the shared notification-lifecycle module, its IPC caller, and the tray-shutdown cleanup call. The complete Node + Sites and packaged-release suite passes 273/273; full `npm audit`, including development dependencies, reports zero vulnerabilities.
+- The rebuilt Ubuntu package passed the approved WSL2 `Ubuntu-26.04` smoke on Ubuntu 26.04.1 LTS x64: the desktop process remained alive for 15 seconds, the second launch reused the primary instance, and ADB 37.0.1, Fastboot 37.0.1, scrcpy 4.1 and QIL ran without missing host libraries. Read-only discovery returned zero devices because USB is not passed through.
+- Final Windows SHA-256 is `b5113a8a82d5db6059651f521064353a2e33f2f73a818ff2c1f1c59776ccc8c9` (171,540,304 bytes). Final Ubuntu SHA-256 is `fce779f0fa3ce9edac768560af8fff77b74ee94c52e12839dfe06e2fa12c4ccb` (173,704,620 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 passed
