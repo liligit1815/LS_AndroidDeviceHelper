@@ -1339,7 +1339,7 @@ function WirelessModal({ onClose, onPair, onConnect, onReconnect, onDelete, favo
 
 function AdbConflictModal({ conflict, onClose, onCopyCommands, onRestart }) {
   const [restarting, setRestarting] = useState(false);
-  const title = conflict?.category === "PORT_OCCUPIED" ? "ADB 端口被占用" : conflict?.category === "DEVICE_OFFLINE" ? "ADB 设备持续离线" : "ADB 版本冲突";
+  const title = conflict?.category === "PORT_OCCUPIED" ? "ADB 端口被占用" : conflict?.category === "DEVICE_OFFLINE" ? "ADB 设备离线" : "ADB 版本冲突";
   const restart = async () => {
     setRestarting(true);
     try {

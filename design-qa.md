@@ -548,6 +548,14 @@
 - The complete Node + Sites and packaged-release suite passes 257/257; full `npm audit`, including development dependencies, reports zero vulnerabilities. The Ubuntu package again passes the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and four-tool smoke.
 - Final Windows SHA-256 is `172c1109881b6f000eacebc0b1e312f5c85cd5f03c900d679f2a53f4c81f0304` (171,538,140 bytes). Final Ubuntu SHA-256 is `68e3cd9bc74a06eb5dc60ea5a870a77e68672a1a760dd1abba26b4fc0626a76e` (173,698,692 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## ADB-offline wording boundary and locked-release rebuild
+
+- Browser QA selected the real offline wireless device tab, opened the manual recovery action and confirmed that copyable commands, the no-silent-termination warning and the explicit ADB restart action remain present without disturbing the horizontal device strip or task rail.
+- A single observed `offline` state no longer opens a dialog titled `ADB 设备持续离线`. The manual dialog now uses the factual title `ADB 设备离线`; the UI test explicitly rejects the former title until a persistent-offline duration or refresh-count threshold is confirmed.
+- Both desktop releases were rebuilt with the dependency-lock Electron 44.0.0 after the renderer change. The complete Node + Sites and packaged-release suite remains at 257/257, and full `npm audit` remains at zero vulnerabilities.
+- The final Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and ADB/Fastboot/scrcpy/QIL smoke. USB is still not passed through, so Linux device-side acceptance remains pending.
+- Final Windows SHA-256 is `b3fd6c10f2db6bfc1c2e21ce50376eb568860c838d167a468d1ea5e1beb8c6f1` (171,537,955 bytes). Final Ubuntu SHA-256 is `81da17255768d2a3a6097cafc8117b92cd3d163af5bf10a0819b35535f6f1174` (173,698,850 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed

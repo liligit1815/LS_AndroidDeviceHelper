@@ -448,6 +448,8 @@ test("an offline ADB device exposes manual recovery without inventing an automat
   const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
   assert.match(source, /device\.mode === "adb" && device\.state === "offline"/);
   assert.match(source, /处理 ADB 离线/);
+  assert.match(source, /conflict\?\.category === "DEVICE_OFFLINE" \? "ADB 设备离线"/);
+  assert.doesNotMatch(source, /ADB 设备持续离线/);
   assert.match(source, /category: "DEVICE_OFFLINE"/);
   assert.match(source, /可先复制命令手动处理，或明确确认后由应用重启 ADB 服务/);
   assert.match(source, /onAdbRecovery=\{openOfflineAdbRecovery\}/);
