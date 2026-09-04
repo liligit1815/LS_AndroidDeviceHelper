@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
 import { access, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseAdbDevices, parseFastbootDevices } from "../desktop/core/parsers.mjs";
 import { detectHostSupport, parseOsRelease } from "../desktop/core/platform-support.mjs";
-import { cleanupQilLogsForPid, defaultQilLogDirectory, snapshotQilLogNames } from "../desktop/core/qil-service.mjs";
+import { cleanupQilLogsForPid, defaultQilLogDirectory, parseQilDevices, snapshotQilLogNames } from "../desktop/core/qil-service.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(scriptDirectory, "..");
@@ -32,6 +34,7 @@ export async function runCaptured(command, args = [], { env = process.env, timeo
     child.stderr.on("data", (chunk) => appendLimited(stderr, chunk));
     child.once("error", (error) => {
       clearTimeout(timer);
+      error.processId = child.pid ?? null;
       reject(error);
     });
     child.once("exit", (code, signal) => {
@@ -44,9 +47,15 @@ export async function runCaptured(command, args = [], { env = process.env, timeo
         stderr: Buffer.concat(stderr).toString("utf8"),
       };
       if (timedOut) {
-        reject(new Error(`${command} 在 ${timeoutMs} ms 内未完成`));
+        const error = new Error(`${command} 在 ${timeoutMs} ms 内未完成`);
+        error.processId = result.pid;
+        error.result = result;
+        reject(error);
       } else if (!acceptedExitCodes.includes(code)) {
-        reject(new Error(`${command} 执行失败（${signal ? `signal ${signal}` : `exit ${code}`}）：${result.stderr.trim()}`));
+        const error = new Error(`${command} 执行失败（${signal ? `signal ${signal}` : `exit ${code}`}）：${result.stderr.trim()}`);
+        error.processId = result.pid;
+        error.result = result;
+        reject(error);
       } else {
         resolve(result);
       }
@@ -84,6 +93,11 @@ export function buildUbuntuReleaseSmokePlan(applicationRoot, { baseEnv = process
       { name: "scrcpy", executable: scrcpy, args: ["--version"], env: baseEnv, expected: /scrcpy\s+4\.1\b/i },
       { name: "QIL", executable: qil, args: ["--help"], env: qilEnv, expected: /Qualcomm Image Loader[\s\S]*Usage:/i },
     ],
+    discovery: {
+      adb: { executable: adb, env: baseEnv },
+      fastboot: { executable: fastboot, env: baseEnv },
+      qil: { executable: qil, env: qilEnv },
+    },
   };
 }
 
@@ -99,21 +113,144 @@ async function verifyLinkage(plan) {
   }
 }
 
+async function runQilCaptured(executable, args, {
+  env,
+  timeoutMs,
+  run = runCaptured,
+  snapshotQilLogs = snapshotQilLogNames,
+  cleanupQilLogs = cleanupQilLogsForPid,
+} = {}) {
+  const qilLogDirectory = defaultQilLogDirectory();
+  const existingQilLogs = await snapshotQilLogs(qilLogDirectory);
+  let result = null;
+  let commandFailure = null;
+  try {
+    result = await run(executable, args, { env, timeoutMs });
+  } catch (error) {
+    commandFailure = error;
+  }
+
+  const processId = result?.pid ?? commandFailure?.processId ?? commandFailure?.result?.pid ?? null;
+  let cleanupFailure = null;
+  if (Number.isInteger(processId) && processId > 0) {
+    try {
+      const cleanup = await cleanupQilLogs(qilLogDirectory, processId, existingQilLogs);
+      if (cleanup.failed.length > 0) {
+        cleanupFailure = new Error(`QIL 日志清理失败：${cleanup.failed.map((entry) => entry.name || entry.message).join("；")}`);
+      }
+    } catch (error) {
+      cleanupFailure = error;
+    }
+  }
+
+  if (commandFailure) {
+    if (cleanupFailure) commandFailure.message = `${commandFailure.message}；${cleanupFailure.message}`;
+    throw commandFailure;
+  }
+  if (cleanupFailure) throw cleanupFailure;
+  return result;
+}
+
 async function verifyTools(plan) {
   const versions = {};
   for (const item of plan.tools) {
-    const qilLogDirectory = item.name === "QIL" ? defaultQilLogDirectory() : null;
-    const existingQilLogs = qilLogDirectory ? await snapshotQilLogNames(qilLogDirectory) : new Set();
-    const result = await runCaptured(item.executable, item.args, { env: item.env, timeoutMs: 30_000 });
-    if (qilLogDirectory) {
-      const cleanup = await cleanupQilLogsForPid(qilLogDirectory, result.pid, existingQilLogs);
-      if (cleanup.failed.length > 0) throw new Error(`QIL 烟雾测试日志清理失败：${cleanup.failed.map((entry) => entry.name || entry.message).join("；")}`);
-    }
+    const result = item.name === "QIL"
+      ? await runQilCaptured(item.executable, item.args, { env: item.env, timeoutMs: 30_000 })
+      : await runCaptured(item.executable, item.args, { env: item.env, timeoutMs: 30_000 });
     const output = `${result.stdout}\n${result.stderr}`.trim();
     if (!item.expected.test(output)) throw new Error(`${item.name} 未返回预期的版本或帮助信息`);
     versions[item.name] = output.replace(/\x1B\[[0-9;]*m/g, "").split(/\r?\n/).find((line) => line.trim())?.trim() || "已运行";
   }
   return versions;
+}
+
+export async function findAvailableLoopbackPort() {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.once("error", reject);
+    server.listen({ host: "127.0.0.1", port: 0, exclusive: true }, () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close((error) => {
+        if (error) reject(error);
+        else if (!port) reject(new Error("无法分配隔离的 ADB Server 端口"));
+        else resolve(port);
+      });
+    });
+  });
+}
+
+function withoutExternalAdbServerEnvironment(environment = {}) {
+  const {
+    ADB_SERVER_SOCKET: _adbServerSocket,
+    ANDROID_ADB_SERVER_PORT: _androidAdbServerPort,
+    ...isolatedEnvironment
+  } = environment;
+  return isolatedEnvironment;
+}
+
+export async function discoverReadOnlyDevices(plan, {
+  run = runCaptured,
+  allocateAdbPort = findAvailableLoopbackPort,
+  snapshotQilLogs = snapshotQilLogNames,
+  cleanupQilLogs = cleanupQilLogsForPid,
+} = {}) {
+  if (!plan?.discovery?.adb || !plan?.discovery?.fastboot || !plan?.discovery?.qil) {
+    throw new Error("Ubuntu 只读设备探测计划不完整");
+  }
+
+  const adbPort = await allocateAdbPort();
+  const adbEnvironment = withoutExternalAdbServerEnvironment(plan.discovery.adb.env);
+  let adbResult;
+  let adbFailure = null;
+  let adbCleanupFailure = null;
+  try {
+    adbResult = await run(plan.discovery.adb.executable, ["-P", String(adbPort), "devices", "-l"], {
+      env: adbEnvironment,
+      timeoutMs: 30_000,
+    });
+  } catch (error) {
+    adbFailure = error;
+  } finally {
+    try {
+      await run(plan.discovery.adb.executable, ["-P", String(adbPort), "kill-server"], {
+        env: adbEnvironment,
+        timeoutMs: 5_000,
+        acceptedExitCodes: [0, 1],
+      });
+    } catch (error) {
+      adbCleanupFailure = error;
+    }
+  }
+  if (adbFailure) {
+    if (adbCleanupFailure) adbFailure.message = `${adbFailure.message}；隔离 ADB Server 清理失败：${adbCleanupFailure.message}`;
+    throw adbFailure;
+  }
+  if (adbCleanupFailure) throw new Error(`隔离 ADB Server 清理失败：${adbCleanupFailure.message}`);
+
+  const fastbootResult = await run(plan.discovery.fastboot.executable, ["devices", "-l"], {
+    env: plan.discovery.fastboot.env,
+    timeoutMs: 30_000,
+  });
+
+  const qilResult = await runQilCaptured(plan.discovery.qil.executable, ["--devices"], {
+    env: plan.discovery.qil.env,
+    timeoutMs: 60_000,
+    run,
+    snapshotQilLogs,
+    cleanupQilLogs,
+  });
+
+  const adbDevices = parseAdbDevices(adbResult.stdout);
+  const fastbootDevices = parseFastbootDevices(`${fastbootResult.stdout}\n${fastbootResult.stderr}`);
+  const qilDevices = parseQilDevices(`${qilResult.stdout}\n${qilResult.stderr}`);
+  return {
+    adb: adbDevices,
+    fastboot: fastbootDevices,
+    qil: qilDevices,
+    detected: adbDevices.length + fastbootDevices.length + qilDevices.length,
+  };
 }
 
 async function wait(milliseconds) {
@@ -181,6 +318,7 @@ export async function verifyUbuntuRelease({ artifactPath = defaultArtifact, desk
     const plan = buildUbuntuReleaseSmokePlan(applicationRoot);
     await verifyLinkage(plan);
     const versions = await verifyTools(plan);
+    const devices = await discoverReadOnlyDevices(plan);
     const desktop = await runDesktopSmoke(plan.desktopExecutable, { workingRoot, durationMs: desktopDurationMs });
     return {
       distribution: osRelease.PRETTY_NAME || `Ubuntu ${host.version}`,
@@ -188,6 +326,7 @@ export async function verifyUbuntuRelease({ artifactPath = defaultArtifact, desk
       kernel: os.release(),
       wslDistribution: process.env.WSL_DISTRO_NAME || null,
       versions,
+      devices,
       desktopDurationMs: desktop.durationMs,
       singleInstance: desktop.secondInstanceExitCode === 0,
       warnings: desktop.output.split(/\r?\n/).filter((line) => /WARNING:/i.test(line)),

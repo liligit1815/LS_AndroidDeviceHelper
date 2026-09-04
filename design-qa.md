@@ -572,6 +572,13 @@
 - The complete Node + Sites and packaged-release suite passes 264/264; full `npm audit`, including development dependencies, reports zero vulnerabilities. The rebuilt Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and four-tool smoke.
 - Final Windows SHA-256 is `3151a96895dd86cfae0bec49265476b7b550fbc708a1f366160805b77b5c337f` (171,538,530 bytes). Final Ubuntu SHA-256 is `a1d12b2176bf7d1ada0f02fb75e59f92d29a0a414bf962f57afab3e6cc63191d` (173,699,392 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Automated WSL2 read-only device discovery
+
+- The Ubuntu release smoke now runs read-only ADB, Fastboot and QIL device enumeration against the final extracted package, in addition to the existing linkage, tool-version, 15-second desktop and single-instance checks.
+- ADB discovery uses a temporary loopback port after removing inherited external-server overrides, then always stops that isolated server. QIL discovery snapshots the vendor log directory and removes only files attributed to the spawned process on both success and failure; pre-existing logs remain untouched.
+- Ubuntu 26.04.1 WSL2 returned zero ADB, Fastboot and QIL devices. The script reports `detected: 0` explicitly, no test-owned ADB/QIL process or extraction directory remained, and no device-side acceptance is inferred until USB passthrough is available.
+- The complete Node + Sites and packaged-release suite passes 268/268, including a real failing child-process check that preserves the PID required for scoped QIL cleanup. The existing final package files are unchanged: Windows SHA-256 remains `3151a96895dd86cfae0bec49265476b7b550fbc708a1f366160805b77b5c337f`; Ubuntu SHA-256 remains `a1d12b2176bf7d1ada0f02fb75e59f92d29a0a414bf962f57afab3e6cc63191d`.
+
 ## Final result
 
 passed
