@@ -589,4 +589,11 @@
 - The final Ubuntu package passed the user-approved WSL2 `Ubuntu-26.04` environment on Ubuntu 26.04.1 LTS x64: the desktop process remained alive for 15 seconds, a second launch reused the primary instance, and ADB 37.0.1, Fastboot 37.0.1, scrcpy 4.1 and QIL all ran without missing libraries. Isolated read-only ADB/Fastboot/QIL discovery returned zero devices because USB is not passed through; no test-owned server, QIL process or temporary extraction directory remained.
 - Final Windows SHA-256 is `89c146212c18d00100fcc4b09dcdd01887dbd4e5fb319f89e8ebde9c482f5046` (171,539,413 bytes). Final Ubuntu SHA-256 is `b35df065a086887ed088b996dff521a0ee19bc123147928a2a4cf591708657f2` (173,692,406 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Installed Ubuntu package acceptance
+
+- The final `.deb` was installed through Ubuntu APT in the user-approved WSL2 `Ubuntu-26.04` distribution. APT resolved the package's declared `libxss1` dependency, registered `androiddrvicehelper 1.0.0`, installed the desktop entry, and preserved mode `4755` on `chrome-sandbox`.
+- The release smoke now accepts an explicit installed application root as well as a `.deb` artifact. Running it against `/opt/AndroidDrviceHelper` verified all host linkages, ADB 37.0.1, Fastboot 37.0.1, scrcpy 4.1, QIL with its bundled compatibility libraries, read-only three-mode discovery, a 15-second desktop process and single-instance behavior.
+- USB was not passed through, so installed-path discovery truthfully returned zero ADB, Fastboot and QIL devices. After acceptance, a simulated removal proved that only AndroidDrviceHelper and the newly installed `libxss1` would be removed; both were then removed and the installation directory and test processes were confirmed absent.
+- The complete Node + Sites and packaged-release suite passes 271/271. Release artifacts are unchanged: Windows SHA-256 remains `89c146212c18d00100fcc4b09dcdd01887dbd4e5fb319f89e8ebde9c482f5046`; Ubuntu SHA-256 remains `b35df065a086887ed088b996dff521a0ee19bc123147928a2a4cf591708657f2`.
+
 passed

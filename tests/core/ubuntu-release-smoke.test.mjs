@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { buildUbuntuReleaseSmokePlan, discoverReadOnlyDevices, parseMissingLibraries, runCaptured } from "../../scripts/smoke-ubuntu-release.mjs";
+import { buildUbuntuReleaseSmokePlan, discoverReadOnlyDevices, parseMissingLibraries, runCaptured, verifyUbuntuApplicationRoot } from "../../scripts/smoke-ubuntu-release.mjs";
 
 test("Ubuntu release smoke plan checks only actual host executables and supplies QIL libraries", () => {
   const applicationRoot = path.join(path.sep, "opt", "AndroidDrviceHelper");
@@ -12,6 +12,10 @@ test("Ubuntu release smoke plan checks only actual host executables and supplies
   assert.equal(plan.linkage.at(-1).env.LD_LIBRARY_PATH, `${applicationRoot}/tool/linux-x64/qil/lib${path.delimiter}/existing`);
   assert.equal(plan.discovery.qil.env.LD_LIBRARY_PATH, `${applicationRoot}/tool/linux-x64/qil/lib${path.delimiter}/existing`);
   assert.ok(plan.linkage.every((item) => !item.executable.includes("programmers")));
+});
+
+test("Ubuntu installed-root smoke requires an explicit application directory", async () => {
+  await assert.rejects(() => verifyUbuntuApplicationRoot(), /必须提供 Ubuntu 应用安装目录/);
 });
 
 test("Ubuntu release smoke linkage parser reports only genuine ldd misses", () => {

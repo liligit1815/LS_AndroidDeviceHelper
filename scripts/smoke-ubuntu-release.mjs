@@ -306,25 +306,27 @@ async function runDesktopSmoke(executable, { workingRoot, durationMs = 15_000 } 
   return { durationMs, output, secondInstanceExitCode: secondInstance.code };
 }
 
-export async function verifyUbuntuRelease({ artifactPath = defaultArtifact, desktopDurationMs = 15_000 } = {}) {
+export async function verifyUbuntuApplicationRoot({ applicationRoot, desktopDurationMs = 15_000, workingRoot = null } = {}) {
   const host = detectHostSupport();
   if (!host.supported || host.platform !== "ubuntu") throw new Error(host.message || "当前主机不是受支持的 Ubuntu x64 环境");
-  await access(artifactPath, fsConstants.R_OK);
+  const resolvedApplicationRoot = path.resolve(String(applicationRoot || ""));
+  if (!applicationRoot) throw new Error("必须提供 Ubuntu 应用安装目录");
+  await access(path.join(resolvedApplicationRoot, "androiddrvicehelper"), fsConstants.X_OK);
   const osRelease = parseOsRelease(await readFile("/etc/os-release", "utf8"));
-  const workingRoot = await mkdtemp(path.join(os.tmpdir(), "androiddrvicehelper-ubuntu-smoke-"));
+  const ownedWorkingRoot = workingRoot ? null : await mkdtemp(path.join(os.tmpdir(), "androiddrvicehelper-ubuntu-smoke-"));
+  const runtimeWorkingRoot = workingRoot ? path.resolve(workingRoot) : ownedWorkingRoot;
   try {
-    await runCaptured("dpkg-deb", ["--extract", path.resolve(artifactPath), workingRoot], { timeoutMs: 120_000 });
-    const applicationRoot = path.join(workingRoot, "opt", "AndroidDrviceHelper");
-    const plan = buildUbuntuReleaseSmokePlan(applicationRoot);
+    const plan = buildUbuntuReleaseSmokePlan(resolvedApplicationRoot);
     await verifyLinkage(plan);
     const versions = await verifyTools(plan);
     const devices = await discoverReadOnlyDevices(plan);
-    const desktop = await runDesktopSmoke(plan.desktopExecutable, { workingRoot, durationMs: desktopDurationMs });
+    const desktop = await runDesktopSmoke(plan.desktopExecutable, { workingRoot: runtimeWorkingRoot, durationMs: desktopDurationMs });
     return {
       distribution: osRelease.PRETTY_NAME || `Ubuntu ${host.version}`,
       architecture: process.arch,
       kernel: os.release(),
       wslDistribution: process.env.WSL_DISTRO_NAME || null,
+      applicationRoot: resolvedApplicationRoot,
       versions,
       devices,
       desktopDurationMs: desktop.durationMs,
@@ -332,17 +334,36 @@ export async function verifyUbuntuRelease({ artifactPath = defaultArtifact, desk
       warnings: desktop.output.split(/\r?\n/).filter((line) => /WARNING:/i.test(line)),
     };
   } finally {
-    await rm(workingRoot, { recursive: true, force: true });
+    if (ownedWorkingRoot) await rm(ownedWorkingRoot, { recursive: true, force: true });
+  }
+}
+
+export async function verifyUbuntuRelease({ artifactPath = defaultArtifact, desktopDurationMs = 15_000 } = {}) {
+  await access(artifactPath, fsConstants.R_OK);
+  const extractionRoot = await mkdtemp(path.join(os.tmpdir(), "androiddrvicehelper-ubuntu-smoke-"));
+  try {
+    await runCaptured("dpkg-deb", ["--extract", path.resolve(artifactPath), extractionRoot], { timeoutMs: 120_000 });
+    return await verifyUbuntuApplicationRoot({
+      applicationRoot: path.join(extractionRoot, "opt", "AndroidDrviceHelper"),
+      desktopDurationMs,
+      workingRoot: extractionRoot,
+    });
+  } finally {
+    await rm(extractionRoot, { recursive: true, force: true });
   }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const artifactArgument = process.argv.find((argument, index) => index > 1 && !argument.startsWith("--"));
+  const applicationRootArgument = process.argv.find((argument) => argument.startsWith("--application-root="));
   const durationArgument = process.argv.find((argument) => argument.startsWith("--desktop-ms="));
   const desktopDurationMs = durationArgument ? Number(durationArgument.slice("--desktop-ms=".length)) : 15_000;
   if (!Number.isInteger(desktopDurationMs) || desktopDurationMs < 1_000 || desktopDurationMs > 60_000) {
     throw new Error("--desktop-ms 必须是 1000 到 60000 之间的整数");
   }
-  const result = await verifyUbuntuRelease({ artifactPath: artifactArgument ? path.resolve(artifactArgument) : defaultArtifact, desktopDurationMs });
+  if (applicationRootArgument && artifactArgument) throw new Error("不能同时指定 .deb 文件与 --application-root");
+  const result = applicationRootArgument
+    ? await verifyUbuntuApplicationRoot({ applicationRoot: applicationRootArgument.slice("--application-root=".length), desktopDurationMs })
+    : await verifyUbuntuRelease({ artifactPath: artifactArgument ? path.resolve(artifactArgument) : defaultArtifact, desktopDurationMs });
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }
