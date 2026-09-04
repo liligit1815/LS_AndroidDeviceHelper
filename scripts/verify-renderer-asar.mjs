@@ -161,6 +161,9 @@ export const REQUIRED_QIL_BACKUP_VERIFY_MARKERS = Object.freeze([
   "requireNonOverlappingSuperBackupSelection",
   "BACKUP_SUPER_DUPLICATE_SELECTION",
   "attachBackupCleanupResult",
+  "packageFilenames",
+  "rawprogramFiles.map",
+  "备份自动校验未完整覆盖全部数据与刷写元数据文件",
 ]);
 
 export const REQUIRED_QIL_RUNTIME_MARKERS = Object.freeze([

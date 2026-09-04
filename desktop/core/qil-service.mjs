@@ -855,7 +855,7 @@ async function sha256File(filePath) {
   return hash.digest("hex");
 }
 
-export async function verifyBackupPayloads(directory, expectedFiles) {
+export async function verifyBackupPayloads(directory, expectedFiles, { verifiedAt = new Date().toISOString() } = {}) {
   const root = path.resolve(String(directory || ""));
   if (!directory || !Array.isArray(expectedFiles) || expectedFiles.length === 0) {
     throw new Error("备份自动校验缺少文件清单");
@@ -888,7 +888,7 @@ export async function verifyBackupPayloads(directory, expectedFiles) {
     verified: true,
     algorithm: "SHA-256",
     fileCount: verifiedFiles.length,
-    verifiedAt: new Date().toISOString(),
+    verifiedAt,
     files: verifiedFiles,
   };
 }
@@ -1933,7 +1933,8 @@ export class QilService {
     const finalPrograms = [...physicalPrograms, ...logicalFinalPrograms, ...gptPrograms];
     try {
       await this.readPrograms({ deviceId, memoryType: model.storage, programmerPath: verification.programmerPath, programs: readPrograms, buildDirectory, outputDirectory: stagingDirectory, timeoutMs: 24 * 60 * 60_000 });
-      for (const xml of readProgramFilesByLun(finalPrograms)) await writeFile(path.join(stagingDirectory, xml.filename), xml.contents, "utf8");
+      const rawprogramFiles = readProgramFilesByLun(finalPrograms);
+      for (const xml of rawprogramFiles) await writeFile(path.join(stagingDirectory, xml.filename), xml.contents, "utf8");
       for (const partition of selectedLogical) await materializeLogicalImage(partition, stagingDirectory);
 
       const payloadFiles = [];
@@ -1957,17 +1958,26 @@ export class QilService {
         partitions: [...selectedPhysical, ...selectedLogical].map((partition) => ({ id: partition.id, name: partition.name, lun: partition.lun, startSector: partition.startSector, sectors: partition.sectors, logical: Boolean(partition.logical), parentSuper: partition.parentSuper || null, extents: partition.extentMappings?.map(({ readFilename: _readFilename, ...extent }) => extent) || null, filename: safePartitionFilename(partition) })),
         files: manifestFiles,
       };
-      await writeFile(path.join(stagingDirectory, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-      await writeFile(path.join(stagingDirectory, "SHA256SUMS"), `${manifestFiles.map((file) => `${file.sha256}  ${file.filename}`).join("\n")}\n`, "utf8");
-      const backupVerification = await this.backupVerifier(stagingDirectory, manifestFiles);
-      manifest.verification = {
-        verified: backupVerification.verified,
-        algorithm: backupVerification.algorithm,
-        fileCount: backupVerification.fileCount,
-        verifiedAt: backupVerification.verifiedAt,
-      };
+      const packageFilenames = [...payloadFiles, ...rawprogramFiles.map((xml) => xml.filename), "manifest.json"];
+      const verifiedAt = new Date().toISOString();
+      manifest.verification = { verified: true, algorithm: "SHA-256", fileCount: packageFilenames.length, verifiedAt };
       await writeFile(path.join(stagingDirectory, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
       await rm(buildDirectory, { recursive: true, force: true });
+      const packageFiles = [];
+      for (const filename of packageFilenames) {
+        const filePath = path.join(stagingDirectory, filename);
+        const info = await stat(filePath);
+        if (!info.isFile() || info.size <= 0) throw new Error(`备份包文件缺失或为空：${filename}`);
+        packageFiles.push({ filename, size: info.size, sha256: await sha256File(filePath) });
+      }
+      const verified = await this.backupVerifier(stagingDirectory, packageFiles, { verifiedAt });
+      if (verified?.verified !== true || verified.algorithm !== "SHA-256" || verified.fileCount !== packageFiles.length) {
+        const error = new Error("备份自动校验未完整覆盖全部数据与刷写元数据文件");
+        error.code = "BACKUP_VERIFY_FAILED";
+        throw error;
+      }
+      const backupVerification = { ...verified, verifiedAt };
+      await writeFile(path.join(stagingDirectory, "SHA256SUMS"), `${packageFiles.map((file) => `${file.sha256}  ${file.filename}`).join("\n")}\n`, "utf8");
       const commit = backupTransaction
         ? await finalizeBackupTransaction(backupTransaction)
         : (await rename(stagingDirectory, finalDirectory), { committed: true, recoveryWarning: null });

@@ -1172,15 +1172,18 @@ test("QIL scan and backup create a self-contained QFIL directory with independen
     assert.deepEqual(manifest.verification, {
       verified: true,
       algorithm: "SHA-256",
-      fileCount: 3,
+      fileCount: 5,
       verifiedAt: backup.verification.verifiedAt,
     });
     assert.equal(backup.verification.verified, true);
-    assert.equal(backup.verification.fileCount, 3);
+    assert.equal(backup.verification.fileCount, 5);
     assert.equal(backup.recoveryWarning, null);
     await assert.rejects(() => stat(backupJournalPath), /ENOENT/);
     const sums = await readFile(path.join(backup.outputDirectory, "SHA256SUMS"), "utf8");
     assert.match(sums, /^[a-f0-9]{64}  lun0_boot\.img$/m);
+    assert.match(sums, /^[a-f0-9]{64}  rawprogram0\.xml$/m);
+    assert.match(sums, /^[a-f0-9]{64}  manifest\.json$/m);
+    assert.equal(sums.trim().split("\n").length, 5);
     assert.doesNotMatch(sums, /images\//);
     assert.equal(service.partitionScans.size, 0);
   } finally {
@@ -1188,27 +1191,29 @@ test("QIL scan and backup create a self-contained QFIL directory with independen
   }
 });
 
-test("backup payload verification re-reads every file and blocks a changed payload", async () => {
+test("backup package verification re-reads data and flash metadata files", async () => {
   const temp = await mkdtemp(path.join(os.tmpdir(), "adh-backup-verify-"));
   try {
-    const filename = "lun0_boot.img";
-    const filePath = path.join(temp, filename);
-    const original = Buffer.from("verified backup payload");
-    await writeFile(filePath, original);
-    const expected = [{ filename, size: original.length, sha256: createHash("sha256").update(original).digest("hex") }];
+    const fixtures = [
+      ["lun0_boot.img", Buffer.from("verified backup payload")],
+      ["rawprogram0.xml", Buffer.from("<data><program label=\"boot\" /></data>")],
+      ["manifest.json", Buffer.from('{"model":{"code":"NX809J"}}')],
+    ];
+    for (const [filename, contents] of fixtures) await writeFile(path.join(temp, filename), contents);
+    const expected = fixtures.map(([filename, contents]) => ({ filename, size: contents.length, sha256: createHash("sha256").update(contents).digest("hex") }));
     const verified = await verifyBackupPayloads(temp, expected);
     assert.equal(verified.verified, true);
     assert.equal(verified.algorithm, "SHA-256");
-    assert.equal(verified.fileCount, 1);
+    assert.equal(verified.fileCount, 3);
 
-    await writeFile(filePath, Buffer.from("modified backup payload"));
+    await writeFile(path.join(temp, "rawprogram0.xml"), Buffer.from("<data><program label=\"userdata\" /></data>"));
     await assert.rejects(() => verifyBackupPayloads(temp, expected), (error) => error.code === "BACKUP_VERIFY_FAILED");
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
 });
 
-test("backup auto-verification failure deletes the incomplete staging directory", async () => {
+test("incomplete backup verification result deletes the staging directory", async () => {
   const temp = await mkdtemp(path.join(os.tmpdir(), "adh-backup-cleanup-"));
   const toolRoot = path.join(temp, "tool");
   const outputRoot = path.join(temp, "backups");
@@ -1231,11 +1236,7 @@ test("backup auto-verification failure deletes the incomplete staging directory"
   try {
     await mkdir(toolRoot, { recursive: true });
     await writeFile(executable, "qil");
-    const backupVerifier = async () => {
-      const error = new Error("injected verification failure");
-      error.code = "BACKUP_VERIFY_FAILED";
-      throw error;
-    };
+    const backupVerifier = async () => ({ verified: true, algorithm: "SHA-256", fileCount: 0, verifiedAt: new Date().toISOString(), files: [] });
     const service = new QilService({ executable, toolRoot, catalogPath, coordinator: new TaskCoordinator(), runner, backupVerifier });
     service.verificationTokens.set("verified", {
       deviceId: "edl-1",

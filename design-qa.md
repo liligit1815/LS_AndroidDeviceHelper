@@ -619,4 +619,12 @@
 - The complete Node + Sites and packaged-release suite passes 277/277; full `npm audit`, including development dependencies, reports zero vulnerabilities. The final Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 desktop, single-instance and four-tool smoke; USB remains unavailable to the WSL distribution.
 - Final Windows SHA-256 is `9ffdbe2afa9a1bba3fe2f22971eea0abe4615b7e815166bd7d6241c833eefa6a` (171,540,138 bytes). Final Ubuntu SHA-256 is `08c6f997c529f9a2cc6df1a6df2f15b300938d4a38a30c03f311ed9b64a0b08b` (173,711,610 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Complete 9008 backup package verification
+
+- Backup completion verification now reopens and hashes the final `manifest.json` and every generated `rawprogramN.xml` in addition to all partition images and GPT payloads. A backup is not committed unless every executable package-metadata and data file passes the same size and SHA-256 check.
+- The standard `SHA256SUMS` file covers the exact verified package set and excludes only itself, so later changes to a restore sector mapping or trusted product manifest are independently detectable.
+- A verifier that omits a file, returns another algorithm, or reports an incomplete count fails with `BACKUP_VERIFY_FAILED`; the existing owned-staging cleanup path then removes the incomplete backup.
+- The complete Node + Sites and packaged-release suite passes 277/277; full `npm audit`, including development dependencies, reports zero vulnerabilities. The rebuilt Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 desktop, single-instance and four-tool smoke; USB remains unavailable to the WSL distribution.
+- Final Windows SHA-256 is `ae619a8b938f51cc9911b39c587ccce10c90ccab803a5b16cb726401f9f6f821` (171,540,423 bytes). Final Ubuntu SHA-256 is `65e89cb94d75f0a419fb3b8eae9af1af7b478bf48b5b14cd0d1f17537fb1ab06` (173,708,912 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 passed
