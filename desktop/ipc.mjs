@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { access } from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { Notification, powerSaveBlocker, shell } from "electron";
 import { buildToolMigrationPlan, migrateToolDirectory } from "./core/tool-migration-service.mjs";
 import { readDesktopSettings, writeDesktopSettings } from "./core/settings-store.mjs";
@@ -12,6 +11,7 @@ import { assertRiskConsent, clearRiskConsent, confirmRiskConsent, readRiskConsen
 import { WindowsDriverService } from "./core/windows-driver-service.mjs";
 import { WindowsUsbDiagnosticsService } from "./core/windows-usb-diagnostics.mjs";
 import { requireSerial } from "./core/validators.mjs";
+import { openUbuntuTerminal } from "./core/linux-terminal.mjs";
 
 const desktopNotifications = new Map();
 
@@ -222,9 +222,7 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   }));
   register(ipcMain, "system:open-terminal", async () => {
     if (process.platform !== "linux") throw new Error("仅 Ubuntu 支持打开终端入口");
-    const child = spawn("x-terminal-emulator", [], { detached: true, stdio: "ignore" });
-    child.unref();
-    return { opened: true };
+    return openUbuntuTerminal();
   });
   register(ipcMain, "system:tool-migration-plan", async ({ targetRoot }) => buildToolMigrationPlan({ sourceRoot: registry.toolRoot, targetRoot }));
   register(ipcMain, "system:migrate-tools", async ({ targetRoot, decisions }) => {

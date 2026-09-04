@@ -444,6 +444,16 @@ test("favorite wireless reconnect reports failures without closing or double-sub
   assert.match(source, /disabled=\{Boolean\(reconnectingEndpoint\)\}/);
 });
 
+test("an offline ADB device exposes manual recovery without inventing an automatic persistence threshold", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  assert.match(source, /device\.mode === "adb" && device\.state === "offline"/);
+  assert.match(source, /处理 ADB 离线/);
+  assert.match(source, /category: "DEVICE_OFFLINE"/);
+  assert.match(source, /可先复制命令手动处理，或明确确认后由应用重启 ADB 服务/);
+  assert.match(source, /onAdbRecovery=\{openOfflineAdbRecovery\}/);
+  assert.doesNotMatch(source, /offline(?:Count|Since|Threshold)|OFFLINE_(?:COUNT|TIME|THRESHOLD)/);
+});
+
 test("APK install distinguishes automatic-launch failure from installation failure", async () => {
   const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
   assert.match(source, /error\.code === "ADB_AUTO_LAUNCH_FAILED"/);

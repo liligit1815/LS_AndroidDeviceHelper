@@ -539,6 +539,15 @@
 - The complete Node + Sites and packaged-release suite passes 254/254; full `npm audit`, including development dependencies, reports zero vulnerabilities.
 - Final Windows SHA-256 is `7e9808c66488c517235248561fbe9a49eb3fb201ef6d3c8c702165b53180a3ee` (171,538,810 bytes). Final Ubuntu SHA-256 is `26c0b455ce8cee3e84172e13670918d47b2b70aa4e62b60410868b48b6a83db6` (173,702,382 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Manual ADB-offline recovery and truthful Ubuntu terminal launch
+
+- Selecting an ADB device whose list state is `offline` now exposes a visible `处理 ADB 离线` action on the device overview. It opens the same guarded recovery dialog used for server conflicts, including copyable commands and a separate explicit-confirmation restart action; no external ADB server is terminated silently.
+- The application deliberately does not invent an automatic “persistent offline” timer or refresh count. That automatic prompt remains pending until the product threshold is confirmed, while the new manual route is immediately usable for a single observed offline state.
+- Ubuntu driver installation still copies the exact `apt install <bundled .deb>` command and leaves `sudo` to the user. The terminal bridge now resolves only after `x-terminal-emulator` emits a real spawn event and returns `TERMINAL_LAUNCH_FAILED` when the launcher cannot start instead of falsely reporting success.
+- The release verifier now checks the terminal helper and its IPC caller as a separate dependency boundary instead of incorrectly searching for terminal markers inside the scrcpy service. Both final packages contain the helper and complete main-process dependency closure.
+- The complete Node + Sites and packaged-release suite passes 257/257; full `npm audit`, including development dependencies, reports zero vulnerabilities. The Ubuntu package again passes the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and four-tool smoke.
+- Final Windows SHA-256 is `172c1109881b6f000eacebc0b1e312f5c85cd5f03c900d679f2a53f4c81f0304` (171,538,140 bytes). Final Ubuntu SHA-256 is `68e3cd9bc74a06eb5dc60ea5a870a77e68672a1a760dd1abba26b4fc0626a76e` (173,698,692 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed

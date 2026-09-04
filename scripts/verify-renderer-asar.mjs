@@ -18,6 +18,7 @@ export const REQUIRED_RENDERER_MARKERS = Object.freeze([
   "我已明确该工具的风险，仍执意使用本工具",
   "投屏首帧已显示",
   "Android 13（API 33）",
+  "处理 ADB 离线",
   "SHA-256 自动复核完成",
   "清除全部",
   "任务结果缺少唯一标识",
@@ -66,6 +67,11 @@ export const REQUIRED_TASK_ERROR_MARKERS = Object.freeze([
 export const REQUIRED_DESKTOP_MARKERS = Object.freeze([
   "SCRCPY_FIRST_FRAME_TIMEOUT",
   "Texture:",
+]);
+
+export const REQUIRED_UBUNTU_TERMINAL_MARKERS = Object.freeze([
+  "TERMINAL_LAUNCH_FAILED",
+  "openUbuntuTerminal",
 ]);
 
 export const REQUIRED_ADB_FILE_PUSH_MARKERS = Object.freeze([
@@ -366,6 +372,7 @@ export async function verifyRendererAsar(asarPath, {
   markers = REQUIRED_RENDERER_MARKERS,
   taskErrorMarkers = REQUIRED_TASK_ERROR_MARKERS,
   desktopMarkers = REQUIRED_DESKTOP_MARKERS,
+  ubuntuTerminalMarkers = REQUIRED_UBUNTU_TERMINAL_MARKERS,
   scrcpyMultiSessionControlMarkers = REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS,
   shutdownMarkers = REQUIRED_SHUTDOWN_MARKERS,
   toolMigrationSafetyMarkers = REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS,
@@ -414,6 +421,13 @@ export async function verifyRendererAsar(asarPath, {
   const scrcpyService = extractFile(archive, scrcpyArchiveEntry.replace(/^[\\/]/, ""));
   const missingDesktop = desktopMarkers.filter((marker) => !scrcpyService.includes(Buffer.from(marker)));
   if (missingDesktop.length > 0) throw new Error(`应用包缺少投屏首帧门禁：${missingDesktop.join("；")}`);
+  const ubuntuTerminalEntries = ["desktop/ipc.mjs", "desktop/core/linux-terminal.mjs"].map((entry) => {
+    const archiveEntry = archiveEntries.find(({ normalizedEntry }) => normalizedEntry === `/${entry}`)?.archiveEntry;
+    if (!archiveEntry) throw new Error(`应用包中未找到 Ubuntu 终端启动模块：${entry}`);
+    return { entry, content: extractFile(archive, archiveEntry.replace(/^[\\/]/, "")) };
+  });
+  const missingUbuntuTerminal = ubuntuTerminalMarkers.filter((marker) => !ubuntuTerminalEntries.some(({ content }) => content.includes(Buffer.from(marker))));
+  if (missingUbuntuTerminal.length > 0) throw new Error(`应用包缺少 Ubuntu 终端真实启动校验：${missingUbuntuTerminal.join("；")}`);
   const scrcpyControlEntries = ["desktop/core/scrcpy-service.mjs", "desktop/ipc.mjs", "desktop/preload.cjs"].map((entry) => {
     const archiveEntry = archiveEntries.find(({ normalizedEntry }) => normalizedEntry === `/${entry}`)?.archiveEntry;
     if (!archiveEntry) throw new Error(`应用包中未找到多设备投屏控制模块：${entry}`);
@@ -568,6 +582,8 @@ export async function verifyRendererAsar(asarPath, {
     taskErrorMarkers: [...taskErrorMarkers],
     desktopEntry: `/${scrcpyEntry}`,
     desktopMarkers: [...desktopMarkers],
+    ubuntuTerminalEntries: ubuntuTerminalEntries.map(({ entry }) => `/${entry}`),
+    ubuntuTerminalMarkers: [...ubuntuTerminalMarkers],
     scrcpyControlEntries: scrcpyControlEntries.map(({ entry }) => `/${entry}`),
     scrcpyMultiSessionControlMarkers: [...scrcpyMultiSessionControlMarkers],
     shutdownEntries: shutdownEntries.map(({ entry }) => `/${entry}`),

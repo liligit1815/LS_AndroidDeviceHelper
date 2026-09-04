@@ -196,6 +196,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     assert.ok(result.mainProcessModuleEntries.includes("/shared/first-run.js"), platformDirectory);
     assert.ok(result.mainProcessModuleEdges.some((edge) => edge.importer === "/desktop/core/risk-consent-policy.mjs" && edge.target === "/shared/first-run.js"), platformDirectory);
     assert.equal(result.desktopEntry, "/desktop/core/scrcpy-service.mjs");
+    assert.deepEqual(result.ubuntuTerminalEntries, ["/desktop/ipc.mjs", "/desktop/core/linux-terminal.mjs"]);
     assert.deepEqual(result.scrcpyControlEntries, ["/desktop/core/scrcpy-service.mjs", "/desktop/ipc.mjs", "/desktop/preload.cjs"]);
     assert.deepEqual(result.shutdownEntries, ["/desktop/core/command-runner.mjs", "/desktop/core/task-coordinator.mjs", "/desktop/core/service-registry.mjs", "/desktop/ipc.mjs", "/desktop/main.mjs"]);
     assert.equal(result.toolMigrationSafetyEntry, "/desktop/core/tool-migration-service.mjs");

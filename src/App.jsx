@@ -534,7 +534,7 @@ function ActionCard({ icon: ActionIcon, title, description, tone = "blue", onCli
   );
 }
 
-function DeviceOverview({ device, details, catalogModel, loadingDetails, onInstall, onMirror, onFastboot, onEdl, mirrorActive, busy }) {
+function DeviceOverview({ device, details, catalogModel, loadingDetails, onInstall, onMirror, onFastboot, onEdl, onAdbRecovery, mirrorActive, busy }) {
   if (!device) {
     return (
       <main className="main-content offline-view">
@@ -551,6 +551,7 @@ function DeviceOverview({ device, details, catalogModel, loadingDetails, onInsta
         <div className="offline-illustration">{device.mode === "edl" ? <IconTool size={42} /> : device.mode === "fastboot" ? <IconArrowsExchange size={42} /> : <IconWifiOff size={42} />}</div>
         <h1>{device.displayName}</h1>
         <p>{device.mode === "edl" ? "设备处于 Qualcomm 9008 模式，请进入 9008 模块完成机型预选和硬件复核。" : device.mode === "fastboot" ? "设备处于 Fastboot 模式，请进入 Fastboot 模块执行刷写或重启。" : `设备状态：${deviceStatusText(device)}。请完成授权或重新连接。`}</p>
+        {device.mode === "adb" && device.state === "offline" && <button type="button" className="secondary-button" onClick={onAdbRecovery}><IconRefresh size={16} />处理 ADB 离线</button>}
       </main>
     );
   }
@@ -1976,6 +1977,18 @@ export function App() {
     }
   };
 
+  const openOfflineAdbRecovery = () => {
+    if (!selectedDevice || selectedDevice.mode !== "adb" || selectedDevice.state !== "offline") {
+      showToast("当前所选设备不是 ADB 离线状态", "warning");
+      return;
+    }
+    setAdbConflict({
+      category: "DEVICE_OFFLINE",
+      message: `设备 ${selectedDevice.displayName || selectedDevice.serial} 当前处于 offline。可先复制命令手动处理，或明确确认后由应用重启 ADB 服务。`,
+    });
+    setModal("adb-conflict");
+  };
+
   const restartAdbServer = async () => {
     try {
       if (runtimeApi) await runtimeApi.adb.restartServer(true);
@@ -2867,7 +2880,7 @@ export function App() {
         <DevicePanel devices={devices} selected={selected} onSelect={selectDevice} onRefresh={refreshDevices} refreshing={refreshing} theme={theme} onTheme={cycleTheme} maximized={windowMaximized} onWindowControl={controlDesktopWindow} onOpenNotifications={openTaskNotifications} />
         <div className={`workspace-body ${taskCollapsed ? "task-collapsed" : ""}`}>
           {active === "device" ? (
-            <DeviceOverview device={selectedDevice} details={deviceDetails} catalogModel={supportedModels.find((model) => model.code === (deviceDetails?.model || selectedDevice?.name))} loadingDetails={loadingDetails} onInstall={selectApk} onMirror={toggleMirror} onFastboot={() => setModal("fastboot")} onEdl={() => setModal("edl")} mirrorActive={mirrorActive} busy={false} />
+            <DeviceOverview device={selectedDevice} details={deviceDetails} catalogModel={supportedModels.find((model) => model.code === (deviceDetails?.model || selectedDevice?.name))} loadingDetails={loadingDetails} onInstall={selectApk} onMirror={toggleMirror} onFastboot={() => setModal("fastboot")} onEdl={() => setModal("edl")} onAdbRecovery={openOfflineAdbRecovery} mirrorActive={mirrorActive} busy={false} />
           ) : <ModuleWorkspace active={active} onBack={() => setActive("device")} onInstall={selectApk} onMirror={toggleMirror} onMirrorControls={() => setModal("mirror-controls")} mirrorActive={mirrorActive} onFastboot={() => setModal("fastboot")} onEdl={() => setModal("edl")} onEdlProbe={() => setModal("edl-probe")} onEdlScan={scanEdlPartitions} onEdlBackup={backupEdlPartitions} onEdlFlashPartitionChange={changeEdlFlashPartition} onSelectEdlFlashImage={selectEdlFlashImage} onEdlFlashPartition={requestEdlPartitionFlash} onSelectEdlBuild={selectEdlBuild} onEdlFlashBuild={requestEdlBuild} onEdlBuildPostActionChange={setEdlBuildPostAction} onWireless={() => setModal("wireless")} onCopyAdbCommands={copyAdbCommands} device={selectedDevice} details={deviceDetails} onSelectFastbootImage={selectFastbootImage} onFlashFastboot={flashFastbootPartition} onFastbootReboot={rebootFastbootDevice} theme={theme} onTheme={setTheme} systemInfo={systemInfo} toolStatuses={toolStatuses} driverStatuses={driverStatuses} usbDriverDiagnostics={usbDriverDiagnostics} usbDriverDiagnosticsLoading={usbDriverDiagnosticsLoading} onRefreshUsbDrivers={refreshUsbDriverDiagnostics} installingDriverId={installingDriverId} riskRecord={riskRecord} onClearRisk={clearRiskConfirmation} onInstallDriver={installDriver} onSelectVendorDriver={selectVendorDriver} onMigrateTools={selectToolMigrationTarget} edlModel={selectedEdlModel} edlVerification={activeEdlVerification} edlRecoveryNotice={edlRecoveryNotice} edlPartitionScan={activeEdlPartitionScan} edlScanLoading={Boolean(activeEdlVerification) && edlScanLoading} edlBackupRunning={Boolean(activeEdlPartitionScan) && edlBackupRunning} edlFlashPartitionId={activeEdlPartitionScan ? edlFlashPartitionId : ""} edlFlashImagePath={activeEdlPartitionScan ? edlFlashImagePath : ""} edlFlashInspection={activeEdlFlashInspection} edlFlashRunning={Boolean(activeEdlFlashInspection) && edlFlashRunning} edlBuildPath={activeEdlVerification ? edlBuildPath : ""} edlBuildInspection={activeEdlBuildInspection} edlBuildPostAction={activeEdlBuildInspection ? edlBuildPostAction : ""} edlBuildRunning={Boolean(activeEdlBuildInspection) && edlBuildRunning} />}
           <TaskPanel task={task} tasks={activeTasks} selectedDevice={selectedDevice} results={sessionResults} onClearResults={clearSessionResults} onShowResult={(selectedResult) => { setNotificationResult(selectedResult); setModal("task-result"); }} collapsed={taskCollapsed} onToggle={() => setTaskCollapsed((value) => !value)} onShowAll={() => setModal("tasks")} />
         </div>
