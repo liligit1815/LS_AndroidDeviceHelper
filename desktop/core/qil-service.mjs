@@ -1191,14 +1191,6 @@ async function inspectPackageSha256Sums(directory, directoryEntries, requiredFil
   if (!checksumFilename) return { present: false, filename: null, entryCount: 0, verifiedCount: 0, warnings: [] };
   const warnings = [];
   const checksumFile = await requireContainedPackageFile(directory, checksumFilename, "刷机包 SHA256SUMS 不存在或不可读");
-  if (checksumFile.info.size > 8 * 1024 * 1024) {
-    warnings.push({
-      code: "PACKAGE_CHECKSUM_FORMAT_INVALID",
-      filename: checksumFilename,
-      message: "SHA256SUMS 超过 8 MiB 安全解析上限，无法完成哈希复核，继续可能使用被修改的刷机包",
-    });
-    return { present: true, filename: checksumFilename, entryCount: 0, verifiedCount: 0, warnings };
-  }
   const listed = new Map();
   const lines = (await readFile(checksumFile.path, "utf8")).split(/\r?\n/);
   let verifiedCount = 0;
