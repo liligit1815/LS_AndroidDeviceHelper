@@ -1,0 +1,140 @@
+{
+  "name": "ls-android-device-helper",
+  "productName": "AndroidDrviceHelper",
+  "version": "1.0.0",
+  "description": "Windows 与 Ubuntu 跨平台 Android ADB、Fastboot、QIL 9008 与投屏工具",
+  "author": "LS AndroidDeviceHelper",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "dev": "vite",
+    "dev:desktop": "electron . --dev-url=http://localhost:4173",
+    "start:desktop": "electron .",
+    "prepare:tools": "node scripts/prepare-tools.mjs",
+    "generate:programmer-matrix": "node scripts/generate-programmer-matrix.mjs",
+    "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "dist:win": "npm run build && electron-builder --win nsis --x64 && npm run verify:win-package",
+    "dist:linux": "npm run build && electron-builder --linux dir --x64 && npm run package:linux-deb",
+    "package:linux-deb": "node scripts/package-linux-deb.mjs",
+    "verify:linux-compat": "node scripts/linux-elf-compat.mjs release/linux-unpacked",
+    "verify:ubuntu-wsl": "node scripts/smoke-ubuntu-release.mjs",
+    "verify:win-package": "node scripts/verify-windows-release.mjs",
+    "dist:dir": "npm run build && electron-builder --dir",
+    "preview": "vite preview",
+    "test": "node --test tests/core/*.test.mjs tests/sites-worker.test.mjs",
+    "test:core": "node --test tests/core/*.test.mjs",
+    "test:sites": "node --test tests/sites-worker.test.mjs"
+  },
+  "dependencies": {
+    "@tabler/icons-react": "3.46.0",
+    "apk-info-parser": "^1.1.0",
+    "app-info-parser": "^1.1.6",
+    "fast-xml-parser": "5.7.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "7zip-bin": "5.2.0",
+    "@vitejs/plugin-react": "5.0.4",
+    "electron": "^44.0.0",
+    "electron-builder": "26.15.3",
+    "tar": "7.5.22",
+    "vite": "6.4.3",
+    "yauzl": "3.4.0"
+  },
+  "overrides": {
+    "adm-zip": "0.6.0",
+    "browserslist": "4.28.8",
+    "nanoid": "3.3.18",
+    "postcss": "8.5.28",
+    "tar": "$tar"
+  },
+  "build": {
+    "appId": "com.ls.androiddrvicehelper",
+    "productName": "AndroidDrviceHelper",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/client/**/*",
+      "desktop/**/*",
+      "shared/**/*",
+      "public/assets/ls-logo.png",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "tool/manifest.json",
+        "to": "tool/manifest.json"
+      },
+      {
+        "from": "tool/programmers",
+        "to": "tool/programmers"
+      },
+      {
+        "from": "tool/drivers",
+        "to": "tool/drivers"
+      },
+      {
+        "from": "tool/recovery",
+        "to": "tool/recovery"
+      },
+      {
+        "from": "tool/licenses",
+        "to": "tool/licenses"
+      }
+    ],
+    "win": {
+      "icon": "public/assets/ls-logo.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-Windows-x64-Setup.${ext}",
+      "extraFiles": [
+        {
+          "from": "tool/win32-x64",
+          "to": "tool/win32-x64"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "include": "build/installer.nsh",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AndroidDrviceHelper"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility",
+      "executableName": "androiddrvicehelper",
+      "icon": "public/assets/ls-logo.png",
+      "artifactName": "${productName}-${version}-Ubuntu22.04+-x64.${ext}",
+      "extraFiles": [
+        {
+          "from": "tool/linux-x64",
+          "to": "tool/linux-x64"
+        }
+      ]
+    },
+    "deb": {
+      "maintainer": "LS AndroidDeviceHelper"
+    }
+  }
+}

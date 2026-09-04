@@ -1,0 +1,2053 @@
+{
+  "version": 1,
+  "source": "tool/programmers + desktop/config/supported-models.json",
+  "models": [
+    {
+      "code": "NP01J",
+      "name": "中兴 AxonPad / 红魔电竞平板",
+      "declaredSoc": "Snapdragon 8+",
+      "storage": "UFS",
+      "programmer": "NP01J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1491364,
+            "sha256": "9ee00906452edeff1323dbb1ce77f056146149e36c26bbd8ccacc06caa91e9f8",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocPalimaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.0-00728-WAIPIO-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocPalimaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.0-00728-WAIPIO-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NP02J",
+      "name": "努比亚 Pad3D 二代 / 红魔平板 3D 探索版",
+      "declaredSoc": "Snapdragon 8 Gen 2",
+      "storage": "UFS",
+      "programmer": "NP02J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1633124,
+            "sha256": "74db950c956c5028222cb68a98b5015d3dff2017062d238d5a73e6c6097ffb61",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocKailuaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.1.1-00125.2-KAILUA-1.24317.7"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocKailuaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.1.1-00125.2-KAILUA-1.24317.7"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NP03J",
+      "name": "努比亚平板 Pro / 红魔电竞平板 Pro",
+      "declaredSoc": "Snapdragon 8 Gen 3",
+      "storage": "UFS",
+      "programmer": "NP03J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1553396,
+            "sha256": "819b3b5eb7cf62071ad27a6266534b6974cf10cda46ea410941308f6cf68ce7d",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocLanaiLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.1-01643.1-LANAI-1.46586.3"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocLanaiLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.1-01643.1-LANAI-1.46586.3"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NP05J",
+      "name": "红魔电竞平板 3 Pro",
+      "declaredSoc": "Snapdragon 8 Elite",
+      "storage": "UFS",
+      "programmer": "NP05J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1659300,
+            "sha256": "733465cd7b4fac7fc4e49670819b0d5b0a5981d85ee4b8da1056d08035c23105",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocPakalaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.5-00320-PAKALA-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocPakalaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.5-00320-PAKALA-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX563J",
+      "name": "努比亚 Z17",
+      "declaredSoc": "Snapdragon 835",
+      "storage": "UFS",
+      "programmer": "NX563J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 598320,
+            "sha256": "b51d173a31fcfcff7257a7c20793e854db88aba1990a107e7fb400678dbd99f1",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "Msm8998LA",
+                "RAGAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.1.2.2.c1-00010-M8998LZB-1",
+                "TZ.BF.4.0.6-00065"
+              ],
+              "qcomPackages": [
+                "Msm8998Pkg"
+              ],
+              "certificateHwIds": [
+                "3002000000010000",
+                "3002000000040000"
+              ]
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "Msm8998LA",
+            "RAGAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.1.2.2.c1-00010-M8998LZB-1",
+            "TZ.BF.4.0.6-00065"
+          ],
+          "qcomPackages": [
+            "Msm8998Pkg"
+          ],
+          "certificateHwIds": [
+            "3002000000010000",
+            "3002000000040000"
+          ]
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX606J",
+      "name": "努比亚 Z18",
+      "declaredSoc": "Snapdragon 845",
+      "storage": "UFS",
+      "programmer": "NX606J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 680417,
+            "sha256": "2dfcc11cff8d355c906965db0e09aa72bf5577bba156849b791bd02d85a84e27",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SDM845LA",
+                "WAXAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.2.0-00371-SDM845LZB-1",
+                "TZ.XF.5.0.1-00118"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": [
+                "6000000000010000",
+                "6000000000040000"
+              ]
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SDM845LA",
+            "WAXAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.2.0-00371-SDM845LZB-1",
+            "TZ.XF.5.0.1-00118"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": [
+            "6000000000010000",
+            "6000000000040000"
+          ]
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX609J",
+      "name": "努比亚红魔",
+      "declaredSoc": "Snapdragon 835",
+      "storage": "UFS",
+      "programmer": "NX609J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 595424,
+            "sha256": "c338312883cbbfbd19e24f2e25ba071cb6526025deaead3bffc8d8f52b617e55",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "Msm8998LA",
+                "RAGAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.1.2.2.c1-00032-M8998LZB-2",
+                "TZ.BF.4.0.6-00100"
+              ],
+              "qcomPackages": [
+                "Msm8998Pkg"
+              ],
+              "certificateHwIds": [
+                "3002000000010000",
+                "3002000000040000"
+              ]
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "Msm8998LA",
+            "RAGAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.1.2.2.c1-00032-M8998LZB-2",
+            "TZ.BF.4.0.6-00100"
+          ],
+          "qcomPackages": [
+            "Msm8998Pkg"
+          ],
+          "certificateHwIds": [
+            "3002000000010000",
+            "3002000000040000"
+          ]
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX616J",
+      "name": "努比亚 X",
+      "declaredSoc": "Snapdragon 845",
+      "storage": "UFS",
+      "programmer": "NX616J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 680417,
+            "sha256": "2dfcc11cff8d355c906965db0e09aa72bf5577bba156849b791bd02d85a84e27",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SDM845LA",
+                "WAXAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.2.0-00371-SDM845LZB-1",
+                "TZ.XF.5.0.1-00118"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": [
+                "6000000000010000",
+                "6000000000040000"
+              ]
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SDM845LA",
+            "WAXAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.2.0-00371-SDM845LZB-1",
+            "TZ.XF.5.0.1-00118"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": [
+            "6000000000010000",
+            "6000000000040000"
+          ]
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX619J",
+      "name": "红魔 Mars",
+      "declaredSoc": "Snapdragon 845",
+      "storage": "UFS",
+      "programmer": "NX619J/devprg",
+      "legacyVerified": true,
+      "specialHeader": true,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 680425,
+            "sha256": "7a5670b78650b32cfe1027d1eea838f74e97fb3a7f6d88a4ed8f6489fcc43d8a",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [],
+          "qcImageVersions": [],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX629J",
+      "name": "红魔 3 / 3S",
+      "declaredSoc": "Snapdragon 855",
+      "storage": "UFS",
+      "programmer": "NX629J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 716216,
+            "sha256": "34577ab36e1688d48787c5b2c99042006ff5507c6e1c62f6af573640f0bae367",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SDM855LA",
+                "YAQAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.0-00456-SM8150LZB-1",
+                "TZ.XF.5.2-00044"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SDM855LA",
+            "YAQAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.0-00456-SM8150LZB-1",
+            "TZ.XF.5.2-00044"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX651J",
+      "name": "努比亚 Play 5G",
+      "declaredSoc": "Snapdragon 765G",
+      "storage": "UFS",
+      "programmer": "NX651J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 677496,
+            "sha256": "3d704d862e90b7034235793c4538c7d157835381417f4a0c20788c8ee94ff335",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "JAFAANAAA",
+                "SaipanPkgLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.3.1-00022-SAIPANLAZ-1",
+                "TZ.XF.5.10.1-00041-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "JAFAANAAA",
+            "SaipanPkgLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.3.1-00022-SAIPANLAZ-1",
+            "TZ.XF.5.10.1-00041-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX659J",
+      "name": "红魔 5G / 5S",
+      "declaredSoc": "Snapdragon 865",
+      "storage": "UFS",
+      "programmer": "NX659J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 700624,
+            "sha256": "e73d6e62e51889239cda6ab05ec466d547199e42a1955a24ca165518a91ad27c",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "DARAANAAA",
+                "Soc8250LAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.2-00264-SM8250-3",
+                "TZ.XF.5.8-00032"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "DARAANAAA",
+            "Soc8250LAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.2-00264-SM8250-3",
+            "TZ.XF.5.8-00032"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX669J",
+      "name": "红魔 6 系列",
+      "declaredSoc": "Snapdragon 888",
+      "storage": "UFS",
+      "programmer": "NX669J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 964232,
+            "sha256": "7d1754cd57c3b22914e931a0fc2a130f2ae85b7b87afc725cf2c9fba123c0179",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "LAVAANAAA",
+                "SocLahainaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.1.0-00444.1-LAHAINA-1.359147.3",
+                "TZ.XF.5.11-00133-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "LAVAANAAA",
+            "SocLahainaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.1.0-00444.1-LAHAINA-1.359147.3",
+            "TZ.XF.5.11-00133-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX679J",
+      "name": "红魔 7 / 7 Pro",
+      "declaredSoc": "Snapdragon 8 Gen 1",
+      "storage": "UFS",
+      "programmer": "NX679J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1580132,
+            "sha256": "4bd2c7679d97856df1100370d41a5467c9adf965f5237df1a6ff3a19a594ce56",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocWaipioLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.0-00608-WAIPIO-1.465557.1.467702.3"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocWaipioLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.0-00608-WAIPIO-1.465557.1.467702.3"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX679S",
+      "name": "红魔 7S",
+      "declaredSoc": "Snapdragon 8+",
+      "storage": "UFS",
+      "programmer": "NX679S/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1567540,
+            "sha256": "1d39f6c818415a18a22fbb3bb137995b23da68623222cd8c34ad1b6215703d5c",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocPalimaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.0-00825-WAIPIO-1.9281.4"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocPalimaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.0-00825-WAIPIO-1.9281.4"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX701J",
+      "name": "中兴 Axon40 Ultra / 努比亚 Z40 Pro",
+      "declaredSoc": "Snapdragon 8 Gen 1",
+      "storage": "UFS",
+      "programmer": "NX701J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1539124,
+            "sha256": "5db728ad808c250291337f8ae3642cc6b782ae5b29239b0af2ddadea1194305b",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocWaipioLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.0-00564-WAIPIO-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocWaipioLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.0-00564-WAIPIO-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX709S",
+      "name": "红魔 7S Pro",
+      "declaredSoc": "Snapdragon 8+",
+      "storage": "UFS",
+      "programmer": "NX709S/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1567540,
+            "sha256": "fe95f25ca990b204cc835868edd5b22721bb8e4d69033dac4c33f49bbdf2f750",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocPalimaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.0-00825-WAIPIO-1.9281.13"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocPalimaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.0-00825-WAIPIO-1.9281.13"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX729J",
+      "name": "红魔 8 系列",
+      "declaredSoc": "Snapdragon 8 Gen 2",
+      "storage": "UFS",
+      "programmer": "NX729J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1768340,
+            "sha256": "b85fb0e651f88f12e3c9b7b56c0f7229449c410f87fc20c6bc35698516383297",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocKailuaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.1.1-00073-KAILUA-1.19151.5"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocKailuaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.1.1-00073-KAILUA-1.19151.5"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX737J",
+      "name": "努比亚 Z70S Ultra / 红魔 11 Air",
+      "declaredSoc": "Snapdragon 8 Elite",
+      "storage": "UFS",
+      "programmer": "NX737J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1659300,
+            "sha256": "733465cd7b4fac7fc4e49670819b0d5b0a5981d85ee4b8da1056d08035c23105",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocPakalaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.5-00320-PAKALA-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocPakalaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.5-00320-PAKALA-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX741J",
+      "name": "努比亚 Z80 Ultra",
+      "declaredSoc": "Snapdragon 8 Elite Gen 5",
+      "storage": "UFS",
+      "programmer": "NX741J/devprg/qsahara_device_programmer.xml",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "sahara-xml",
+        "primaryFilename": "qsahara_device_programmer.xml",
+        "files": [
+          {
+            "filename": "qsahara_device_programmer.xml",
+            "size": 564,
+            "sha256": "433749ae084aa0f1b4016b29619b0b0c377d4b2cd22d8a48b423ca6d9cbc83ca",
+            "metadata": {
+              "chipsets": [
+                "kaanapali"
+              ],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "multi_image_qti.mbn",
+            "size": 12088,
+            "sha256": "a98c7ae167f5d0daf947dc707e3c3679ea438f30ea6ebc510edf15655a14d223",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "multi_image.mbn",
+            "size": 12088,
+            "sha256": "373fca23632eabda4ee58b79e22b612e435511aed9004c60a1dd8f17ca6e7eb2",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "prog_firehose_ddr.elf",
+            "size": 307924,
+            "sha256": "0fcf76d0b170e611a96817d95032b78e1ab9aeb9acecf59e52ab721c0b8f407a",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "sequencer_ram.elf",
+            "size": 4864,
+            "sha256": "d7dc67ddd77332e558d14b7acb82bc42e1be66a07786403c96b655f46d019636",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "signed_firmware_soc_view.elf",
+            "size": 203840,
+            "sha256": "3d7d626958aedfdb72fe0965b9c6830ff3ab8fa1ea4e5fd44aaae9da5be7a492",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "tme_config.elf",
+            "size": 43760,
+            "sha256": "9080d84be39e44961118fa1ed657c02eb4a0e8153eaa9042c71f25bc964022ab",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "kaanapali"
+              ],
+              "qcImageVersions": [
+                "ACPOLICY.XF.1.0-00301-KAANAPALI-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "xbl_config_devprg.elf",
+            "size": 189120,
+            "sha256": "82e901c8235f7521764e30dca74380d82826b09546b06754473105791391de01",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "xbl_sc.elf",
+            "size": 1170400,
+            "sha256": "228b94ff607834b01d355900386c0a0290a093f73db8c2b225d2921e6d9ef545",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocKaanapaliLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.5.3-00131-KAANAPALI-1.124266.14"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [
+            "kaanapali"
+          ],
+          "imageVariants": [
+            "kaanapali",
+            "SocKaanapaliLAA"
+          ],
+          "qcImageVersions": [
+            "ACPOLICY.XF.1.0-00301-KAANAPALI-1",
+            "BOOT.MXF.2.5.3-00131-KAANAPALI-1.124266.14"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX779J",
+      "name": "红魔 10 Air",
+      "declaredSoc": "Snapdragon 8 Gen 3",
+      "storage": "UFS",
+      "programmer": "NX779J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1553396,
+            "sha256": "66bf38f45843afbd0185baedced44a4d85d6fbd41c683107d70390afc2a12984",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocLanaiLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.1-01643.1-LANAI-1.46586.6"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocLanaiLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.1-01643.1-LANAI-1.46586.6"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX789J",
+      "name": "努比亚 Z70 Ultra / 红魔 10 系列",
+      "declaredSoc": "Snapdragon 8 Elite",
+      "storage": "UFS",
+      "programmer": "NX789J/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1679780,
+            "sha256": "0aab3f764c8ffa28ae84dee5bafb26f8ad21d6ee626adb375b1a1b483316783c",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocPakalaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.5-00400.1-PAKALA-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocPakalaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.5-00400.1-PAKALA-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "NX809J",
+      "name": "红魔 11 Pro",
+      "declaredSoc": "SM8850",
+      "storage": "UFS",
+      "programmer": "NX809J/devprg/qsahara_device_programmer.xml",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "sahara-xml",
+        "primaryFilename": "qsahara_device_programmer.xml",
+        "files": [
+          {
+            "filename": "qsahara_device_programmer.xml",
+            "size": 564,
+            "sha256": "433749ae084aa0f1b4016b29619b0b0c377d4b2cd22d8a48b423ca6d9cbc83ca",
+            "metadata": {
+              "chipsets": [
+                "kaanapali"
+              ],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "multi_image_qti.mbn",
+            "size": 12088,
+            "sha256": "a98c7ae167f5d0daf947dc707e3c3679ea438f30ea6ebc510edf15655a14d223",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "multi_image.mbn",
+            "size": 12088,
+            "sha256": "c3d2ad9c38c5e6b03f87421473b8c00680b11df7bc8f5804e85164fa3e768544",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "prog_firehose_ddr.elf",
+            "size": 307924,
+            "sha256": "333a05c1039aa3bcdfc1e9688765b20c93438b3faf6e7c42cb25ed415806b2a6",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "sequencer_ram.elf",
+            "size": 4864,
+            "sha256": "d7dc67ddd77332e558d14b7acb82bc42e1be66a07786403c96b655f46d019636",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "signed_firmware_soc_view.elf",
+            "size": 203840,
+            "sha256": "2df5b3bddadf72c3dd0149a9413eb72fca9083ec39a2c77fa3e02fd45fd041da",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "tme_config.elf",
+            "size": 43760,
+            "sha256": "ee127e978eb6ad389f176f8aaff166d4afae9ab6b75ef3b914d6e975a4e308c4",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "kaanapali"
+              ],
+              "qcImageVersions": [
+                "ACPOLICY.XF.1.0-00301-KAANAPALI-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "xbl_config_devprg.elf",
+            "size": 189120,
+            "sha256": "3027f0174fd70c3354ec3c29d0b6e06d4f3f772879eb113fb2892b13931b6352",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [],
+              "qcImageVersions": [],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          },
+          {
+            "filename": "xbl_sc.elf",
+            "size": 1170400,
+            "sha256": "877e7f4433cb9ba34d07f993dc8edc3accae1ff67b5ed50d478c42c229cc2281",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocKaanapaliLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.5.3-00131-KAANAPALI-1.124266.14"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [
+            "kaanapali"
+          ],
+          "imageVariants": [
+            "kaanapali",
+            "SocKaanapaliLAA"
+          ],
+          "qcImageVersions": [
+            "ACPOLICY.XF.1.0-00301-KAANAPALI-1",
+            "BOOT.MXF.2.5.3-00131-KAANAPALI-1.124266.14"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P636A01",
+      "name": "中兴 V890",
+      "declaredSoc": "Snapdragon 660",
+      "storage": "eMMC",
+      "programmer": "P636A01/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 605776,
+            "sha256": "8689fc7c7983bb40bde205b9e744517af27089a859b2953de92c25d168a30abb",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "KAJAANAAA",
+                "Sdm660LA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.1.4-00254-S660LZB-1",
+                "TZ.BF.4.0.7-00071"
+              ],
+              "qcomPackages": [
+                "Sdm660Pkg"
+              ],
+              "certificateHwIds": [
+                "3006000000010000",
+                "3006000000040000"
+              ]
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "KAJAANAAA",
+            "Sdm660LA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.1.4-00254-S660LZB-1",
+            "TZ.BF.4.0.7-00071"
+          ],
+          "qcomPackages": [
+            "Sdm660Pkg"
+          ],
+          "certificateHwIds": [
+            "3006000000010000",
+            "3006000000040000"
+          ]
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P725A12",
+      "name": "中兴 Axon11 / Axon20 / Blade20 Pro",
+      "declaredSoc": "Snapdragon 765G",
+      "storage": "UFS",
+      "programmer": "P725A12/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 679612,
+            "sha256": "ce0820736c2e49fb235fd8dc7fac88a2900bdc15121319c01fbd2976c961f0e9",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "JAFAANAAA",
+                "SaipanPkgLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.3-00100-SAIPANLAZ-1",
+                "TZ.XF.5.0-02443"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "JAFAANAAA",
+            "SaipanPkgLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.3-00100-SAIPANLAZ-1",
+            "TZ.XF.5.0-02443"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P768A02",
+      "name": "中兴 A31 5G / S30 Pro",
+      "declaredSoc": "Snapdragon 768G",
+      "storage": "UFS",
+      "programmer": "P768A02/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 679612,
+            "sha256": "ce0820736c2e49fb235fd8dc7fac88a2900bdc15121319c01fbd2976c961f0e9",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "JAFAANAAA",
+                "SaipanPkgLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.3-00100-SAIPANLAZ-1",
+                "TZ.XF.5.0-02443"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "JAFAANAAA",
+            "SaipanPkgLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.3-00100-SAIPANLAZ-1",
+            "TZ.XF.5.0-02443"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P845A02",
+      "name": "中兴 Axon9 / Axon9 Pro",
+      "declaredSoc": "Snapdragon 845",
+      "storage": "UFS",
+      "programmer": "P845A02/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 683905,
+            "sha256": "403a2b752dbdac79fdfe11a2d4ef258ff9806cec3c21b5c4d70b40f8a4af0254",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SDM845LA",
+                "WAXAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.2.0-00355-SDM845LZB-1",
+                "TZ.XF.5.0.1-00065"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": [
+                "6000000000010000",
+                "6000000000040000"
+              ]
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SDM845LA",
+            "WAXAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.2.0-00355-SDM845LZB-1",
+            "TZ.XF.5.0.1-00065"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": [
+            "6000000000010000",
+            "6000000000040000"
+          ]
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P855A01",
+      "name": "中兴 Axon10 Pro",
+      "declaredSoc": "Snapdragon 855",
+      "storage": "UFS",
+      "programmer": "P855A01/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 721000,
+            "sha256": "78be76a1d381e0039e39a7548ac4b205336c43d3ed27492904b5f525585ba43d",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SDM855LA",
+                "YAQAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.0-00449-SM8150LZB-1",
+                "TZ.XF.5.2.2-00014"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SDM855LA",
+            "YAQAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.0-00449-SM8150LZB-1",
+            "TZ.XF.5.2.2-00014"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P855A23",
+      "name": "中国移动先行者 X1",
+      "declaredSoc": "Snapdragon 855",
+      "storage": "UFS",
+      "programmer": "P855A23/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 721000,
+            "sha256": "78be76a1d381e0039e39a7548ac4b205336c43d3ed27492904b5f525585ba43d",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SDM855LA",
+                "YAQAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.0-00449-SM8150LZB-1",
+                "TZ.XF.5.2.2-00014"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SDM855LA",
+            "YAQAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.0-00449-SM8150LZB-1",
+            "TZ.XF.5.2.2-00014"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P865A02",
+      "name": "中兴 Axon10S Pro",
+      "declaredSoc": "Snapdragon 865",
+      "storage": "UFS",
+      "programmer": "P865A02/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 703296,
+            "sha256": "707162f9c00ce02a9d5dbac0f8d7eed7ae78e9aee1c32c2be58bef8f7ed54d12",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "DARAANAAA",
+                "Soc8250LAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.2-00219-SM8250-1",
+                "TZ.XF.5.8-00013"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "DARAANAAA",
+            "Soc8250LAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.2-00219-SM8250-1",
+            "TZ.XF.5.8-00013"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P870A01",
+      "name": "中兴 Axon30 / Axon40 Pro / A41",
+      "declaredSoc": "Snapdragon 870",
+      "storage": "UFS",
+      "programmer": "P870A01/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 685520,
+            "sha256": "3159fcb5c2c5251831461e393aee0f9eee935c53a968afec3deef800b24a5b13",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "DARAANAAA",
+                "Soc8250LAB"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.2-00308-SM8250-3",
+                "TZ.XF.5.8-00032"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "DARAANAAA",
+            "Soc8250LAB"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.2-00308-SM8250-3",
+            "TZ.XF.5.8-00032"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "P875A02",
+      "name": "中兴 A31 Pro / Axon30 Ultra / 努比亚 Z30 Pro / 红魔 6R",
+      "declaredSoc": "Snapdragon 888",
+      "storage": "UFS",
+      "programmer": "P875A02/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 956040,
+            "sha256": "a144ddc47efcefaaf12ab1da7a146659f22c78dd441dadf3f25ce038ecc0b22a",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "LAVAANAAA",
+                "SocLahainaLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.1.0-00489-LAHAINA-1",
+                "TZ.XF.5.11-00133-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "LAVAANAAA",
+            "SocLahainaLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.1.0-00489-LAHAINA-1",
+            "TZ.XF.5.11-00133-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "PQ83A01",
+      "name": "努比亚 Z60 Ultra / 红魔 9 系列",
+      "declaredSoc": "Snapdragon 8 Gen 3",
+      "storage": "UFS",
+      "programmer": "PQ83A01/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 1553396,
+            "sha256": "01e4f38fd9ffff2056baffde8123ebe966feb6279f2be71bf831729ba66954d9",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SocLanaiLAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.MXF.2.1-01580-LANAI-1"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SocLanaiLAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.MXF.2.1-01580-LANAI-1"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "TP1803",
+      "name": "努比亚 Mini 5G",
+      "declaredSoc": "Snapdragon 855",
+      "storage": "UFS",
+      "programmer": "TP1803/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 724720,
+            "sha256": "611d5a8ee2ecfd0d315a57e15d4d734123a1b564a05267b72fffa6ab39df4048",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "SDM855LA",
+                "YAQAANAAA"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.3.0-00543-SM8150LZB-1",
+                "TZ.XF.5.2-00117"
+              ],
+              "qcomPackages": [],
+              "certificateHwIds": []
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "SDM855LA",
+            "YAQAANAAA"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.3.0-00543-SM8150LZB-1",
+            "TZ.XF.5.2-00117"
+          ],
+          "qcomPackages": [],
+          "certificateHwIds": []
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    },
+    {
+      "code": "AILSA_II",
+      "name": "中兴天机 7",
+      "declaredSoc": "Snapdragon 820",
+      "storage": "UFS",
+      "programmer": "ailsa_ii/devprg",
+      "legacyVerified": true,
+      "specialHeader": false,
+      "artifact": {
+        "entryType": "binary",
+        "primaryFilename": "devprg",
+        "files": [
+          {
+            "filename": "devprg",
+            "size": 442516,
+            "sha256": "ab4a9b116e28c2393213efdd1a003c3fabef4af9b0c82ab1a07c113979e08192",
+            "metadata": {
+              "chipsets": [],
+              "imageVariants": [
+                "M8996LAB"
+              ],
+              "qcImageVersions": [
+                "BOOT.XF.1.0-00295"
+              ],
+              "qcomPackages": [
+                "Msm8996Pkg"
+              ],
+              "certificateHwIds": [
+                "009470E100040000"
+              ]
+            }
+          }
+        ],
+        "evidence": {
+          "chipsets": [],
+          "imageVariants": [
+            "M8996LAB"
+          ],
+          "qcImageVersions": [
+            "BOOT.XF.1.0-00295"
+          ],
+          "qcomPackages": [
+            "Msm8996Pkg"
+          ],
+          "certificateHwIds": [
+            "009470E100040000"
+          ]
+        }
+      },
+      "runtimeRules": {
+        "boardIds": [],
+        "hwids": [],
+        "chipIds": [],
+        "edlChipIds": []
+      },
+      "status": "legacy-programmer-verified-hardware-id-pending"
+    }
+  ]
+}
