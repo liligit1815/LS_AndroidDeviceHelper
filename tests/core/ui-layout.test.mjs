@@ -422,7 +422,8 @@ test("mirror UI maps wireless defaults and all required scrcpy options", async (
   assert.match(source, /\[120, 60\]\.map/);
   assert.match(source, /\["auto", "跟随设备"\]/);
   assert.match(source, /label="启动时全屏"/);
-  assert.match(source, /const audioSupported = androidMajor >= 13/);
+  assert.match(source, /const audioSupported = supportsMirrorAudio\(details\)/);
+  assert.match(source, /Android 13（API 33）及以上/);
   assert.match(source, /失败时仍继续视频投屏/);
   assert.match(source, /audioSupported && audio/);
   assert.match(source, /transport: sourceDevice\.transport \|\| "usb"/);

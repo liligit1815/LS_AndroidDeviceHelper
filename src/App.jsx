@@ -45,6 +45,7 @@ import {
 } from "@tabler/icons-react";
 import { desktopApi as getDesktopApi, discoverDevices, loadDeviceDetails, selectPreferredDiscoveredDevice } from "./lib/desktop-api.js";
 import { createOperationResultTarget, normalizeSessionResult, upsertSessionResult } from "./lib/session-results.js";
+import { supportsMirrorAudio } from "./lib/mirror-support.js";
 import { createAdbOperationTarget, resolveAdbOperationTarget } from "./lib/operation-target.js";
 import { matchesEdlSelection } from "./lib/edl-context.js";
 import { defaultFastbootSlot } from "./lib/fastboot-slot.js";
@@ -1186,8 +1187,7 @@ function FilePushConflictModal({ plan, onClose, onDecision }) {
 
 function MirrorModal({ onClose, onConfirm, device, details }) {
   const initialQuality = device?.transport === "wireless" ? "标准" : "高清";
-  const androidMajor = Number.parseInt(String(details?.androidVersion || "0"), 10);
-  const audioSupported = androidMajor >= 13;
+  const audioSupported = supportsMirrorAudio(details);
   const [quality, setQuality] = useState(initialQuality);
   const [maxFps, setMaxFps] = useState(120);
   const [orientation, setOrientation] = useState("auto");
@@ -1202,7 +1202,7 @@ function MirrorModal({ onClose, onConfirm, device, details }) {
       <div className="quality-row"><span>帧率上限</span><div>{[120, 60].map((item) => <button key={item} className={maxFps === item ? "active" : ""} type="button" onClick={() => setMaxFps(item)}>{item} FPS</button>)}</div></div>
       <div className="quality-row"><span>画面方向</span><div>{[["auto", "跟随设备"], ["0", "竖屏"], ["90", "横屏"], ["270", "反向横屏"]].map(([value, label]) => <button key={value} className={orientation === value ? "active" : ""} type="button" onClick={() => setOrientation(value)}>{label}</button>)}</div></div>
       <div className="toggle-list compact">
-        <Toggle label="音频转发" hint={audioSupported ? "Android 13 及以上 · 失败时仍继续视频投屏" : "当前系统低于 Android 13，仅进行视频投屏"} checked={audio} disabled={!audioSupported} onChange={setAudio} />
+        <Toggle label="音频转发" hint={audioSupported ? "Android 13（API 33）及以上 · 失败时仍继续视频投屏" : "当前系统低于 Android 13（API 33），仅进行视频投屏"} checked={audio} disabled={!audioSupported} onChange={setAudio} />
         <Toggle label="剪贴板双向自动同步" checked={clipboard} onChange={setClipboard} />
         <Toggle label="启动时全屏" checked={fullscreen} onChange={setFullscreen} />
       </div>

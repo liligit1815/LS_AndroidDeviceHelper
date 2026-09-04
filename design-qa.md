@@ -531,6 +531,14 @@
 - The complete Node + Sites and packaged-release suite passes 252/252; full `npm audit`, including development dependencies, remains at zero vulnerabilities. The rebuilt Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, Ubuntu 22.04 ELF-baseline and four-tool smoke.
 - Final Windows SHA-256 is `ced6ade99740bbb7c75fbfc368a51a9c6e9625b39695d7c92ecef308285e4685` (171,538,893 bytes). Final Ubuntu SHA-256 is `55f22ed247d513cac198b068e60115a0af9e60dfae43e1c2b75e1d9010bc56b2` (173,701,748 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## API-level audio boundary and Ubuntu 26.04 WSL2 revalidation
+
+- The projection setup now treats API Level 33 as the authoritative Android 13 audio boundary. This avoids disabling audio when an OEM reports a non-numeric Android release name, while retaining Android-major fallback only when API Level is unavailable.
+- The bundled scrcpy 4.1 help confirms that audio capture failure falls back to video-only mirroring unless `--require-audio` is supplied; the application deliberately does not add that flag. Devices below API 33 receive `--no-audio` from the confirmed UI path and remain eligible for video projection.
+- The latest Ubuntu package was rechecked in the user-approved WSL2 `Ubuntu-26.04` environment (Ubuntu 26.04.1 LTS x64): the desktop process remained alive for 15 seconds, the second launch reused the primary instance, and ADB, Fastboot, scrcpy and QIL all started without missing host libraries. USB remains unavailable in this WSL distribution, so Linux device-side acceptance is still tracked separately.
+- The complete Node + Sites and packaged-release suite passes 254/254; full `npm audit`, including development dependencies, reports zero vulnerabilities.
+- Final Windows SHA-256 is `7e9808c66488c517235248561fbe9a49eb3fb201ef6d3c8c702165b53180a3ee` (171,538,810 bytes). Final Ubuntu SHA-256 is `26c0b455ce8cee3e84172e13670918d47b2b70aa4e62b60410868b48b6a83db6` (173,702,382 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed

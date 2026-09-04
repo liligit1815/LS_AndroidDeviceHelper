@@ -17,6 +17,7 @@ export const REQUIRED_RENDERER_MARKERS = Object.freeze([
   "ls-android-devicehelper.onboarding",
   "我已明确该工具的风险，仍执意使用本工具",
   "投屏首帧已显示",
+  "Android 13（API 33）",
   "SHA-256 自动复核完成",
   "清除全部",
   "任务结果缺少唯一标识",
