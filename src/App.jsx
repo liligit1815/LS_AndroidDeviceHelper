@@ -1297,7 +1297,7 @@ function EdlPackageWarningModal({ inspection, onClose, onConfirm }) {
   };
   return (
     <Modal title="确认高风险整包刷写" eyebrow="9008 整包校验警告" onClose={submitting ? undefined : onClose} width="590px">
-      <div className="edl-alert"><IconAlertTriangle size={27} /><div><strong>继续操作可能导致设备变砖或数据永久丢失</strong><p>刷机包：{inspection?.packageInfo?.directory?.split(/[\\/]/).pop() || "未知目录"}。以下镜像长度异常需要由用户主动确认。</p></div></div>
+      <div className="edl-alert"><IconAlertTriangle size={27} /><div><strong>继续操作可能导致设备变砖或数据永久丢失</strong><p>刷机包：{inspection?.packageInfo?.directory?.split(/[\\/]/).pop() || "未知目录"}。以下镜像长度或哈希异常需要由用户主动确认。</p></div></div>
       <div className="flash-warning-list">{(inspection?.packageInfo?.warnings || []).map((warning, index) => <div key={`${warning.code}-${warning.filename}-${index}`}><IconAlertTriangle size={16} /><span>{warning.message || `${warning.filename}：镜像大小 ${formatPartitionSize(warning.imageSize)} 超过 XML 定义容量 ${formatPartitionSize(warning.capacity)}，可能导致设备变砖`}</span></div>)}</div>
       <label className="risk-check"><input type="checkbox" checked={acknowledged} disabled={submitting} onChange={(event) => setAcknowledged(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓风险并确认执行</strong></label>
       <footer className="modal-actions"><button type="button" className="button-quiet" autoFocus disabled={submitting} onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!acknowledged || submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconDownload size={17} />}{submitting ? "正在提交…" : "确认继续刷写"}</button></footer>

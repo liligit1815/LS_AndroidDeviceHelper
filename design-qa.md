@@ -628,3 +628,11 @@
 - Final Windows SHA-256 is `ae619a8b938f51cc9911b39c587ccce10c90ccab803a5b16cb726401f9f6f821` (171,540,423 bytes). Final Ubuntu SHA-256 is `65e89cb94d75f0a419fb3b8eae9af1af7b478bf48b5b14cd0d1f17537fb1ab06` (173,708,912 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
 passed
+
+## 9008 backup restore checksum preflight
+
+- Selecting a QIL/QFIL directory package now parses the standard `SHA256SUMS` file and independently rehashes every listed file before any full-package write. The required coverage includes every image referenced by `rawprogramN.xml`, all detected `rawprogramN.xml` and `patchN.xml` files, and the trusted `manifest.json` produced by this application.
+- A checksum mismatch, malformed or duplicate checksum line, unreadable listed file, or missing required entry is surfaced as a high-risk package warning. Backups created by this application also warn when `SHA256SUMS` itself is missing. These remain confirmable warnings according to the approved preflight policy: the modal states the brick risk, defaults to cancel, and requires both the acknowledgement checkbox and explicit continue action.
+- This iteration changes only validation and warning copy; the approved horizontal device strip, ADB-contained projection entry, shared control/task-rail width and collapsible task rail are unchanged. Browser visual QA was not repeated because no layout or interaction structure changed.
+- The complete Node + Sites and packaged-release suite passes 278/278; full `npm audit`, including development dependencies, reports zero vulnerabilities. The rebuilt Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, four-tool and read-only ADB/Fastboot/QIL discovery smoke; USB is not passed through, so device discovery truthfully returned zero devices.
+- Final Windows SHA-256 is `e07f0bdc145ff85ea80fad76ba56c91157d62eebb04304b8043ab19f6be3607d` (171,541,535 bytes). Final Ubuntu SHA-256 is `fb922c2d4a2d372a253d2d3b9077f6dadabcfc45c47d43ec7c7a02a479367036` (173,703,604 bytes). Windows Authenticode remains `NotSigned`.

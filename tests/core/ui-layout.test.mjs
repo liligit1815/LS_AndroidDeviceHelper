@@ -34,6 +34,11 @@ test("9008 package preflight binds to Firehose authorization and exits the sessi
   assert.match(service, /inspectFlashBuild\(\{ deviceId, modelCode, verificationToken, buildPath \}\)/);
   assert.match(service, /EDL_PACKAGE_SESSION_TERMINATED/);
   assert.match(service, /await this\.invalidateVerification\(verificationToken\)/);
+  assert.match(service, /inspectPackageSha256Sums/);
+  assert.match(service, /PACKAGE_CHECKSUM_MISMATCH/);
+  assert.match(service, /PACKAGE_CHECKSUM_ENTRY_MISSING/);
+  assert.match(service, /PACKAGE_CHECKSUM_FILE_MISSING/);
+  assert.match(source, /以下镜像长度或哈希异常需要由用户主动确认/);
 });
 
 test("9008 workspace hides authorization and write contexts after switching devices", async () => {

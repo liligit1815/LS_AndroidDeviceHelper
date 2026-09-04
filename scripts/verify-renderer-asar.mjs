@@ -150,6 +150,7 @@ export const REQUIRED_QIL_LOGICAL_FLASH_MARKERS = Object.freeze([
 
 export const REQUIRED_QIL_BACKUP_VERIFY_MARKERS = Object.freeze([
   "verifyBackupPayloads",
+  "inspectPackageSha256Sums",
   "BACKUP_VERIFY_FAILED",
   "backupVerifier",
   "requireUniqueBackupFilenames",
@@ -163,7 +164,11 @@ export const REQUIRED_QIL_BACKUP_VERIFY_MARKERS = Object.freeze([
   "attachBackupCleanupResult",
   "packageFilenames",
   "rawprogramFiles.map",
+  "PACKAGE_CHECKSUM_MISMATCH",
+  "PACKAGE_CHECKSUM_ENTRY_MISSING",
+  "PACKAGE_CHECKSUM_FILE_MISSING",
   "备份自动校验未完整覆盖全部数据与刷写元数据文件",
+  "镜像长度或哈希警告",
 ]);
 
 export const REQUIRED_QIL_RUNTIME_MARKERS = Object.freeze([

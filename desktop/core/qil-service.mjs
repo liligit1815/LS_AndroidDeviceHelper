@@ -1182,16 +1182,100 @@ function requireQfilProgramGeometry(program, xmlName, filename) {
   return { label, lun, startSector, sectors, sectorSize, fileOffset };
 }
 
+function packageChecksumKey(filename) {
+  return String(filename || "").replaceAll("\\", "/").replace(/^\.\/+/, "").toLowerCase();
+}
+
+async function inspectPackageSha256Sums(directory, directoryEntries, requiredFilenames) {
+  const checksumFilename = directoryEntries.find((name) => String(name).toUpperCase() === "SHA256SUMS") ?? null;
+  if (!checksumFilename) return { present: false, filename: null, entryCount: 0, verifiedCount: 0, warnings: [] };
+  const warnings = [];
+  const checksumFile = await requireContainedPackageFile(directory, checksumFilename, "刷机包 SHA256SUMS 不存在或不可读");
+  if (checksumFile.info.size > 8 * 1024 * 1024) {
+    warnings.push({
+      code: "PACKAGE_CHECKSUM_FORMAT_INVALID",
+      filename: checksumFilename,
+      message: "SHA256SUMS 超过 8 MiB 安全解析上限，无法完成哈希复核，继续可能使用被修改的刷机包",
+    });
+    return { present: true, filename: checksumFilename, entryCount: 0, verifiedCount: 0, warnings };
+  }
+  const listed = new Map();
+  const lines = (await readFile(checksumFile.path, "utf8")).split(/\r?\n/);
+  let verifiedCount = 0;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line.trim()) continue;
+    const match = line.match(/^([a-f0-9]{64}) (?: |\*)(.+)$/i);
+    if (!match || !match[2] || /[\x00-\x1f]/.test(match[2])) {
+      warnings.push({
+        code: "PACKAGE_CHECKSUM_FORMAT_INVALID",
+        filename: checksumFilename,
+        line: index + 1,
+        message: `SHA256SUMS 第 ${index + 1} 行格式无效，无法完成哈希复核，继续可能使用被修改的刷机包`,
+      });
+      continue;
+    }
+    const expectedSha256 = match[1].toLowerCase();
+    const filename = match[2];
+    const key = packageChecksumKey(filename);
+    if (!key || listed.has(key)) {
+      warnings.push({
+        code: "PACKAGE_CHECKSUM_DUPLICATE",
+        filename,
+        line: index + 1,
+        message: `SHA256SUMS 中 ${filename || "空文件名"} 重复或无效，无法唯一确认刷机包文件`,
+      });
+      continue;
+    }
+    listed.set(key, { filename, expectedSha256 });
+    try {
+      const relativeName = filename.replace(/[\\/]/g, path.sep);
+      const target = await requireContainedPackageFile(directory, relativeName, `SHA256SUMS 记录的文件不存在或不可读：${filename}`);
+      const actualSha256 = await sha256File(target.path);
+      if (actualSha256 !== expectedSha256) {
+        warnings.push({
+          code: "PACKAGE_CHECKSUM_MISMATCH",
+          filename,
+          expectedSha256,
+          actualSha256,
+          message: `${filename} 的实际 SHA-256 与 SHA256SUMS 不一致，文件可能已损坏或被修改，继续可能导致设备变砖`,
+        });
+      } else {
+        verifiedCount += 1;
+      }
+    } catch (error) {
+      warnings.push({
+        code: "PACKAGE_CHECKSUM_FILE_UNREADABLE",
+        filename,
+        expectedSha256,
+        message: `${filename} 无法按 SHA256SUMS 完成复核：${error.message}`,
+      });
+    }
+  }
+  const required = new Map(requiredFilenames.map((filename) => [packageChecksumKey(filename), filename]));
+  for (const [key, filename] of required.entries()) {
+    if (listed.has(key)) continue;
+    warnings.push({
+      code: "PACKAGE_CHECKSUM_ENTRY_MISSING",
+      filename,
+      message: `SHA256SUMS 未覆盖刷写所需文件 ${filename}，继续可能使用未经校验的数据或扇区映射`,
+    });
+  }
+  return { present: true, filename: checksumFilename, entryCount: listed.size, verifiedCount, warnings };
+}
+
 export async function inspectQfilPackage(buildPath) {
   const directory = await realpath(await requireReadableDirectory(buildPath));
   const entries = await readdir(directory);
   let productCode = null;
   let productCodeSource = null;
+  let trustedBackupManifest = false;
   if (entries.includes("manifest.json")) {
     try {
       const manifestFile = await requireContainedPackageFile(directory, "manifest.json", "刷机包 manifest.json 不存在或不可读");
       const manifest = JSON.parse(await readFile(manifestFile.path, "utf8"));
       if (manifest?.format === "LS_AndroidDeviceHelper-QFIL-Directory-Backup") {
+        trustedBackupManifest = true;
         productCode = normalizeProductCode(manifest?.model?.code);
         productCodeSource = productCode ? "manifest.json:model.code" : null;
       }
@@ -1297,7 +1381,20 @@ export async function inspectQfilPackage(buildPath) {
     }
   }
   if (steps.length === 0) throw new Error("无法生成任何有效刷写步骤");
-  return { directory, rawprogramFiles, patchFiles, steps, warnings, productCode, productCodeSource };
+  const requiredChecksums = [...new Set([
+    ...steps.map((step) => step.filename),
+    ...rawprogramFiles,
+    ...patchFiles,
+    ...(trustedBackupManifest ? ["manifest.json"] : []),
+  ])];
+  const checksum = await inspectPackageSha256Sums(directory, entries, requiredChecksums);
+  warnings.push(...checksum.warnings);
+  if (trustedBackupManifest && !checksum.present) warnings.push({
+    code: "PACKAGE_CHECKSUM_FILE_MISSING",
+    filename: "SHA256SUMS",
+    message: "本工具备份包缺少 SHA256SUMS，无法复核镜像、GPT、产品清单及扇区映射，继续可能导致设备变砖",
+  });
+  return { directory, rawprogramFiles, patchFiles, steps, warnings, productCode, productCodeSource, checksum };
 }
 
 export function createFirehoseEraseXml(partitions) {
@@ -2045,7 +2142,7 @@ export class QilService {
     const verification = this.requireVerification(verificationToken, deviceId, model.code);
     if (!new Set(["reset", "clear-data"]).has(postAction)) throw new Error("必须主动选择整包刷写后的重启方式");
     if (packageInfo.warnings.length > 0 && warningsConfirmed !== true) {
-      const error = new Error("刷机包存在镜像长度警告，必须完成高风险双重确认后才能刷写");
+      const error = new Error("刷机包存在镜像长度或哈希警告，必须完成高风险双重确认后才能刷写");
       error.code = "EDL_FLASH_CONFIRMATION_REQUIRED";
       error.warnings = packageInfo.warnings;
       throw error;

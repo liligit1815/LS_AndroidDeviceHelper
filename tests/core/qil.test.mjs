@@ -251,6 +251,15 @@ function createSyntheticSuperPrefix() {
   return prefix;
 }
 
+async function writeSha256Sums(directory, filenames) {
+  const lines = [];
+  for (const filename of filenames) {
+    const contents = await readFile(path.join(directory, filename));
+    lines.push(`${createHash("sha256").update(contents).digest("hex")}  ${filename}`);
+  }
+  await writeFile(path.join(directory, "SHA256SUMS"), `${lines.join("\n")}\n`);
+}
+
 test("catalog contains the final 35 supported model directories including NX619J", async () => {
   const models = await loadSupportedModels(catalogPath);
   assert.equal(models.length, 35);
@@ -1105,6 +1114,41 @@ test("QFIL package inspection reports XML SHA-256 mismatches as confirmable warn
   }
 });
 
+test("QFIL package inspection verifies SHA256SUMS and warns when backup metadata is changed or omitted", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "adh-qfil-package-hash-"));
+  try {
+    await writeFile(path.join(temp, "boot.img"), Buffer.alloc(4096, 0x7c));
+    await writeFile(path.join(temp, "rawprogram0.xml"), `<?xml version="1.0"?><data><program filename="boot.img" label="boot_a" physical_partition_number="0" start_sector="10" num_partition_sectors="1" SECTOR_SIZE_IN_BYTES="4096" /></data>`);
+    await writeFile(path.join(temp, "manifest.json"), JSON.stringify({ format: "LS_AndroidDeviceHelper-QFIL-Directory-Backup", model: { code: "NX809J" } }));
+    await writeSha256Sums(temp, ["boot.img", "rawprogram0.xml", "manifest.json"]);
+
+    const valid = await inspectQfilPackage(temp);
+    assert.deepEqual(valid.warnings, []);
+    assert.deepEqual(valid.checksum, {
+      present: true,
+      filename: "SHA256SUMS",
+      entryCount: 3,
+      verifiedCount: 3,
+      warnings: [],
+    });
+
+    await writeFile(path.join(temp, "rawprogram0.xml"), `<?xml version="1.0"?><data><program filename="boot.img" label="boot_b" physical_partition_number="0" start_sector="10" num_partition_sectors="1" SECTOR_SIZE_IN_BYTES="4096" /></data>`);
+    const changed = await inspectQfilPackage(temp);
+    assert.equal(changed.warnings.length, 1);
+    assert.equal(changed.warnings[0].code, "PACKAGE_CHECKSUM_MISMATCH");
+    assert.equal(changed.warnings[0].filename, "rawprogram0.xml");
+    assert.match(changed.warnings[0].message, /文件可能已损坏或被修改/);
+
+    await writeSha256Sums(temp, ["boot.img", "manifest.json"]);
+    const omitted = await inspectQfilPackage(temp);
+    assert.equal(omitted.warnings.length, 1);
+    assert.equal(omitted.warnings[0].code, "PACKAGE_CHECKSUM_ENTRY_MISSING");
+    assert.equal(omitted.warnings[0].filename, "rawprogram0.xml");
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
 test("Firehose clear-data XML uses exact GPT ranges instead of physical LUN erase", () => {
   const xml = createFirehoseEraseXml([
     { name: "userdata", lun: 3, startSector: 1024, sectors: 4096, sectorSize: 4096 },
@@ -1601,6 +1645,7 @@ test("9008 full package requires a trusted product code and an explicit post act
     await writeFile(path.join(buildPath, "rawprogram0.xml"), `<?xml version="1.0"?><data><program filename="boot.img" label="boot" physical_partition_number="0" start_sector="40" num_partition_sectors="1" SECTOR_SIZE_IN_BYTES="512" /></data>`);
     await writeFile(path.join(buildPath, "patch0.xml"), `<?xml version="1.0"?><patches><patch filename="DISK" physical_partition_number="0" start_sector="40" byte_offset="0" size_in_bytes="4" value="1" SECTOR_SIZE_IN_BYTES="512" /></patches>`);
     await writeFile(path.join(buildPath, "manifest.json"), JSON.stringify({ format: "LS_AndroidDeviceHelper-QFIL-Directory-Backup", model: { code: "NX809J" } }));
+    await writeSha256Sums(buildPath, ["boot.img", "rawprogram0.xml", "patch0.xml", "manifest.json"]);
     const service = new QilService({ executable, toolRoot, catalogPath, coordinator: new TaskCoordinator(), runner: async (_command, args) => { calls.push(args); return { stdout: "Flash completed", stderr: "" }; } });
     service.verificationTokens.set("verified", { deviceId: "edl-1", modelCode: "NX809J", createdAt: Date.now(), programmerPath: path.join(toolRoot, "programmer.elf"), facts: { storageType: "UFS", sectorSize: 4096, numLuns: 1 } });
     const inspection = await service.inspectFlashBuild({ deviceId: "edl-1", modelCode: "NX809J", verificationToken: "verified", buildPath });
