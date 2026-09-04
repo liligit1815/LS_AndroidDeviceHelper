@@ -135,7 +135,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
   for (const marker of ["terminateAllCommands", "SIGKILL", "registry.shutdown", "waitForRuns", "pendingTasks", "任务清理流程尚未结束", "无法安全退出", "requestSingleInstanceLock", "second-instance", "revealExistingWindow", "type: \"tool-migration\"", "存在执行中任务，请等待全部任务结束后再迁移工具目录", "registry.coordinator.pauseNewTasks()", "工具目录设置回退失败", "this.pauseDepth = Math.max(0, this.pauseDepth - 1)"]) {
     assert.ok(REQUIRED_SHUTDOWN_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["MIGRATION_UNSAFE_SOURCE_LINK", "MIGRATION_UNSAFE_TARGET_LINK", "MIGRATION_FILE_CONFLICT", "realpath(initial.source)", "constants.COPYFILE_EXCL"]) {
+  for (const marker of ["MIGRATION_UNSAFE_SOURCE_LINK", "MIGRATION_UNSAFE_TARGET_LINK", "MIGRATION_FILE_CONFLICT", "realpath(initial.source)", "constants.O_NOFOLLOW", "constants.O_EXCL", "sameFileIdentity", "await rename(temporary, destination)"]) {
     assert.ok(REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS.includes(marker), marker);
   }
   for (const marker of ["createLogicalRawFlashPrograms", "lsadh-logical-flash-", "--flash-build", "sparse DONT_CARE chunk"]) {

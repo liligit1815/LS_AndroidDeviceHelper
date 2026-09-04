@@ -108,7 +108,10 @@ export const REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS = Object.freeze([
   "MIGRATION_UNSAFE_TARGET_LINK",
   "MIGRATION_FILE_CONFLICT",
   "realpath(initial.source)",
-  "constants.COPYFILE_EXCL",
+  "constants.O_NOFOLLOW",
+  "constants.O_EXCL",
+  "sameFileIdentity",
+  "await rename(temporary, destination)",
 ]);
 
 export const REQUIRED_QIL_LOGICAL_FLASH_MARKERS = Object.freeze([

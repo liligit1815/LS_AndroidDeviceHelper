@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { EventEmitter, once } from "node:events";
@@ -884,6 +884,28 @@ test("tool migration requires per-file decisions and keeps both with numbered na
     assert.equal(await readFile(path.join(target, "bin", "adb (1).exe"), "utf8"), "new");
     assert.equal(result.results[0].action, "renamed");
     assert.equal(renamedConflictPath("file.ext", 2), "file (2).ext");
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("tool migration overwrites by atomic replacement without modifying hard-linked files", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "adh-tool-migration-overwrite-"));
+  const source = path.join(temp, "source");
+  const target = path.join(temp, "target");
+  const outside = path.join(temp, "outside-adb");
+  const relativePath = path.join("bin", "adb");
+  await mkdir(path.join(source, "bin"), { recursive: true });
+  await mkdir(path.join(target, "bin"), { recursive: true });
+  await writeFile(path.join(source, relativePath), "verified-new-tool");
+  await writeFile(outside, "existing-external-tool");
+  await link(outside, path.join(target, relativePath));
+  try {
+    const result = await migrateToolDirectory({ sourceRoot: source, targetRoot: target, decisions: { [relativePath]: "overwrite" } });
+    assert.equal(result.results[0].action, "overwritten");
+    assert.equal(await readFile(path.join(target, relativePath), "utf8"), "verified-new-tool");
+    assert.equal(await readFile(outside, "utf8"), "existing-external-tool");
+    assert.deepEqual((await readdir(path.join(target, "bin"))).filter((name) => name.includes(".lsadh-")), []);
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

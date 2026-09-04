@@ -505,6 +505,15 @@
 - The rebuilt Ubuntu package passed the approved WSL2 `Ubuntu-26.04` environment on Ubuntu 26.04.1 LTS x64: all 34 host ELF files remain inside the Ubuntu 22.04 compatibility baseline; the desktop process remained alive for 15 seconds; second launch reused the primary instance; ADB, Fastboot, scrcpy and QIL executed without missing libraries. USB is still not passed through, so Linux device-side acceptance remains pending.
 - Final Windows SHA-256 is `a04e309a7c267849b9dd6cf4f327ced03bbdc6a35d12d3ba77da9f7531eec977` (171,538,087 bytes). Final Ubuntu SHA-256 is `5e113fb3c7bb75dd06787fcddcaacf1d31b354ca303e546fb1ac5de4d0d8a5d6` (173,698,472 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Atomic tool-migration overwrite iteration
+
+- Tool migration no longer writes directly into an existing conflict target. Every source is opened as a stable regular file without following a final symlink, copied through an exclusively created file, and checked again for identity and metadata changes before acceptance.
+- The overwrite choice now stages the complete payload in a uniquely named sibling file and atomically replaces the destination. This prevents a target link or hard-linked external file from redirecting or sharing the write, while copy and auto-rename retain exclusive-create collision handling.
+- A cross-platform regression test creates a real external hard link and proves that overwrite replaces only the selected target entry. The external file remains byte-for-byte unchanged and no migration staging file is left behind. The test passes under both Linux/WSL and Windows-native Node.
+- Both packaged `app.asar` files are required to contain the no-follow, exclusive-create, file-identity and atomic-rename gates. The complete Node + Sites and packaged-release suite passes 247/247; full `npm audit` including development dependencies remains at zero vulnerabilities.
+- The final Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, Ubuntu 22.04 ELF-baseline and ADB/Fastboot/scrcpy/QIL smoke. USB remains unavailable in WSL, so Linux device-side acceptance is still pending.
+- Final Windows SHA-256 is `925014863d7df73a2a9927684be2d68ee9e70829f7d12bc95e3105f7231e9bd1` (171,538,256 bytes). Final Ubuntu SHA-256 is `f4c786ba4179391019ceffeef4d6b40db69df69fb8226534bca12def0606baf4` (173,695,360 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed

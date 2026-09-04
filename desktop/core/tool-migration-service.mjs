@@ -1,4 +1,5 @@
-import { access, copyFile, lstat, mkdir, readdir, realpath } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { access, lstat, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
 
@@ -80,6 +81,95 @@ async function destinationStatus(targetRoot, relativePath) {
   return { exists: true, path: path.join(targetRoot, relativePath) };
 }
 
+function sameFileIdentity(left, right) {
+  return Boolean(left && right && left.dev === right.dev && left.ino === right.ino);
+}
+
+async function removeOwnedPath(filePath, identity) {
+  try {
+    const current = await lstat(filePath, { bigint: true });
+    if (sameFileIdentity(current, identity)) await rm(filePath, { force: true });
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+}
+
+async function openStableSource(source) {
+  const before = await lstat(source, { bigint: true });
+  if (!before.isFile()) throw migrationError("MIGRATION_SOURCE_CHANGED", `源工具文件已发生变化，无法继续复制：${source}`);
+  const noFollow = Number.isInteger(constants.O_NOFOLLOW) ? constants.O_NOFOLLOW : 0;
+  const handle = await open(source, constants.O_RDONLY | noFollow);
+  try {
+    const opened = await handle.stat({ bigint: true });
+    if (!opened.isFile() || !sameFileIdentity(before, opened)) {
+      throw migrationError("MIGRATION_SOURCE_CHANGED", `源工具文件已在复制前发生变化：${source}`);
+    }
+    return { handle, initial: opened };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+
+async function copyStableRegularFile(source, destination) {
+  const sourceFile = await openStableSource(source);
+  let destinationHandle = null;
+  let destinationIdentity = null;
+  try {
+    destinationHandle = await open(destination, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, Number(sourceFile.initial.mode & 0o777n));
+    destinationIdentity = await destinationHandle.stat({ bigint: true });
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    let position = 0;
+    while (true) {
+      const { bytesRead } = await sourceFile.handle.read(buffer, 0, buffer.length, position);
+      if (bytesRead === 0) break;
+      let written = 0;
+      while (written < bytesRead) {
+        const result = await destinationHandle.write(buffer, written, bytesRead - written, position + written);
+        if (result.bytesWritten < 1) throw new Error(`写入目标工具文件失败：${destination}`);
+        written += result.bytesWritten;
+      }
+      position += bytesRead;
+    }
+    await destinationHandle.sync();
+    const completedSource = await sourceFile.handle.stat({ bigint: true });
+    if (completedSource.size !== sourceFile.initial.size || completedSource.mtimeNs !== sourceFile.initial.mtimeNs || completedSource.ctimeNs !== sourceFile.initial.ctimeNs) {
+      throw migrationError("MIGRATION_SOURCE_CHANGED", `源工具文件在复制过程中发生变化：${source}`);
+    }
+    const currentSource = await lstat(source, { bigint: true });
+    if (!sameFileIdentity(currentSource, sourceFile.initial)) {
+      throw migrationError("MIGRATION_SOURCE_CHANGED", `源工具文件在复制过程中被替换：${source}`);
+    }
+    return destinationIdentity;
+  } catch (error) {
+    await destinationHandle?.close().catch(() => {});
+    destinationHandle = null;
+    if (destinationIdentity) await removeOwnedPath(destination, destinationIdentity);
+    throw error;
+  } finally {
+    await Promise.allSettled([sourceFile.handle.close(), destinationHandle?.close()]);
+  }
+}
+
+async function overwriteWithAtomicReplacement(source, targetRoot, relativePath) {
+  const destination = path.join(targetRoot, relativePath);
+  const temporary = path.join(path.dirname(destination), `.${path.basename(destination)}.lsadh-${randomUUID()}.tmp`);
+  let temporaryIdentity = null;
+  try {
+    temporaryIdentity = await copyStableRegularFile(source, temporary);
+    const latest = await destinationStatus(targetRoot, relativePath);
+    if (!latest.exists) throw migrationError("MIGRATION_TARGET_CHANGED", `同名目标文件已发生变化，请重新检查迁移内容：${relativePath}`, relativePath);
+    await rename(temporary, destination);
+    const replaced = await lstat(destination, { bigint: true });
+    if (!sameFileIdentity(replaced, temporaryIdentity)) {
+      throw migrationError("MIGRATION_TARGET_CHANGED", `目标工具文件在替换过程中发生变化：${relativePath}`, relativePath);
+    }
+  } catch (error) {
+    if (temporaryIdentity) await removeOwnedPath(temporary, temporaryIdentity);
+    throw error;
+  }
+}
+
 async function copyToNumberedPath(source, targetRoot, relativePath) {
   for (let index = 1; index < 10_000; index += 1) {
     const renamedRelativePath = renamedConflictPath(relativePath, index);
@@ -88,7 +178,7 @@ async function copyToNumberedPath(source, targetRoot, relativePath) {
     const destination = path.join(targetRoot, renamedRelativePath);
     await mkdir(path.dirname(destination), { recursive: true });
     try {
-      await copyFile(source, destination, constants.COPYFILE_EXCL);
+      await copyStableRegularFile(source, destination);
       return destination;
     } catch (error) {
       if (error?.code === "EEXIST") continue;
@@ -137,7 +227,8 @@ export async function migrateToolDirectory({ sourceRoot, targetRoot, decisions =
       }
       await mkdir(path.dirname(destination), { recursive: true });
       try {
-        await copyFile(source, destination, decision === "overwrite" ? 0 : constants.COPYFILE_EXCL);
+        if (decision === "overwrite") await overwriteWithAtomicReplacement(source, plan.targetRoot, relativePath);
+        else await copyStableRegularFile(source, destination);
       } catch (error) {
         if (error?.code === "EEXIST" && decision === "copy") {
           throw migrationError("MIGRATION_FILE_CONFLICT", `复制前出现新的同名文件，请重新选择处理方式：${relativePath}`, relativePath);
