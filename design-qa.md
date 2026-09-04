@@ -636,3 +636,10 @@ passed
 - This iteration changes only validation and warning copy; the approved horizontal device strip, ADB-contained projection entry, shared control/task-rail width and collapsible task rail are unchanged. Browser visual QA was not repeated because no layout or interaction structure changed.
 - The complete Node + Sites and packaged-release suite passes 278/278; full `npm audit`, including development dependencies, reports zero vulnerabilities. The rebuilt Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, four-tool and read-only ADB/Fastboot/QIL discovery smoke; USB is not passed through, so device discovery truthfully returned zero devices.
 - Final Windows SHA-256 is `09a33e2ef4a9ad7b58db7ce3efdf22775d8224610e1888a308d8cedc6f01b206` (171,541,448 bytes). Final Ubuntu SHA-256 is `9aef5966cd51a79be1abe6192a80eedb8c3440e51c1aafcd1bf4154f6e95cab8` (173,705,064 bytes). Windows Authenticode remains `NotSigned`.
+
+## Final Ubuntu 26.04 WSL2 installed-package acceptance
+
+- The exact final `.deb` with SHA-256 `9aef5966cd51a79be1abe6192a80eedb8c3440e51c1aafcd1bf4154f6e95cab8` was installed through APT in `Ubuntu-26.04`. APT registered `androiddrvicehelper 1.0.0`, resolved the declared `libxss1` dependency, installed the desktop entry and command link, and preserved root-owned mode `4755` on `chrome-sandbox`.
+- The smoke suite ran from `/opt/AndroidDrviceHelper`, not an extracted staging directory. The desktop stayed alive for 15 seconds, a second launch reused the primary instance, and the packaged ADB, Fastboot, scrcpy and QIL executables started without missing host libraries.
+- Read-only ADB, Fastboot and QIL discovery returned zero devices because USB is not passed through to this WSL2 distribution. This evidence covers installation and host compatibility only; it does not claim Linux device-side acceptance.
+- A simulated removal first proved that only the application and the dependency added by this test would be removed. Both packages were then removed, and the installation root, command link, desktop entry, test process and owned smoke directory were confirmed absent.
