@@ -27,8 +27,23 @@ export function normalizeSessionResult(input, {
   };
 }
 
+export function formatTaskNotificationBody(result) {
+  if (!result || typeof result !== "object") throw new TypeError("任务通知结果不能为空");
+  const deviceName = String(result.deviceName || "未记录");
+  const taskType = String(result.kind || "任务类型未记录");
+  const detail = String(result.detail || result.title || "任务状态已更新");
+  return `${deviceName} · ${taskType} · ${detail}`;
+}
+
 export function upsertSessionResult(results, nextResult) {
   const current = Array.isArray(results) ? results : [];
   if (!nextResult?.id) throw new TypeError("任务结果缺少唯一标识");
   return [nextResult, ...current.filter((item) => item.id !== nextResult.id)];
+}
+
+export function removeSessionResults(results, resultIds) {
+  const current = Array.isArray(results) ? results : [];
+  if (resultIds == null) throw new TypeError("任务结果清理标识不能为空");
+  const removed = resultIds instanceof Set ? resultIds : new Set(resultIds);
+  return current.filter((item) => !removed.has(item?.id));
 }

@@ -23,6 +23,13 @@ export function closeNotification(store, id) {
   }
 }
 
+export function forgetNotification(store, id, notification) {
+  const notifications = requireNotificationStore(store);
+  const key = String(id || "");
+  if (notifications.get(key) !== notification) return false;
+  return notifications.delete(key);
+}
+
 export function closeAllNotifications(store) {
   const notifications = requireNotificationStore(store);
   const results = [...notifications.keys()].map((id) => ({ id, ...closeNotification(notifications, id) }));

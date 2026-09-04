@@ -129,6 +129,8 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     "不完整目录未能立即删除，将在下次启动时重试",
     "Programmer 被目标设备拒绝",
     "Programmer 不兼容或无效，本次任务已结束",
+    "任务通知结果不能为空",
+    "任务结果清理标识不能为空",
   ]) assert.ok(REQUIRED_RENDERER_MARKERS.includes(marker), marker);
   for (const marker of ["SCRCPY_FIRST_FRAME_TIMEOUT", "Texture:"]) {
     assert.ok(REQUIRED_DESKTOP_MARKERS.includes(marker), marker);

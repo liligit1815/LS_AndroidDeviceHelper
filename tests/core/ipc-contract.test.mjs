@@ -32,6 +32,7 @@ test("notification result event supports both delivery and exact listener cleanu
   assert.match(ipc, /webContents\.send\("notification:open-result", \{ id: notificationId, result \}\)/);
   assert.match(ipc, /closeNotification\(desktopNotifications, notificationId\)/);
   assert.doesNotMatch(ipc, /desktopNotifications\.get\(notificationId\)\?\.close\(\)/);
+  assert.match(ipc, /forgetNotification\(desktopNotifications, notificationId, notification\)/);
   assert.match(preload, /ipcRenderer\.on\("notification:open-result", handler\)/);
   assert.match(preload, /return \(\) => ipcRenderer\.removeListener\("notification:open-result", handler\)/);
 });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createOperationResultTarget, normalizeSessionResult, upsertSessionResult } from "../../src/lib/session-results.js";
+import { createOperationResultTarget, formatTaskNotificationBody, normalizeSessionResult, removeSessionResults, upsertSessionResult } from "../../src/lib/session-results.js";
 
 const fixedNow = () => new Date("2026-08-31T10:24:00+08:00");
 
@@ -57,4 +57,24 @@ test("a missing task type is reported as unknown instead of reusing the result t
   });
   assert.equal(normalized.kind, "任务类型未记录");
   assert.notEqual(normalized.kind, normalized.title);
+});
+
+test("desktop notification body always includes the initiating device and task type", () => {
+  assert.equal(formatTaskNotificationBody({
+    title: "9008 全分区备份失败",
+    detail: "QIL 读取中断",
+    kind: "9008 备份",
+    deviceName: "红魔11 Pro · NX809J",
+  }), "红魔11 Pro · NX809J · 9008 备份 · QIL 读取中断");
+  assert.equal(formatTaskNotificationBody({ title: "未知任务失败" }), "未记录 · 任务类型未记录 · 未知任务失败");
+});
+
+test("clearing a result snapshot preserves tasks that complete while notifications close", () => {
+  const snapshot = new Set(["result-old-a", "result-old-b"]);
+  const current = [
+    { id: "result-new", title: "并发任务刚完成" },
+    { id: "result-old-b", title: "旧结果 B" },
+    { id: "result-old-a", title: "旧结果 A" },
+  ];
+  assert.deepEqual(removeSessionResults(current, snapshot), [{ id: "result-new", title: "并发任务刚完成" }]);
 });

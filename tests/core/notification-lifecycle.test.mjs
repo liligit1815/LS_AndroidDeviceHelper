@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closeAllNotifications, closeNotification } from "../../desktop/core/notification-lifecycle.mjs";
+import { closeAllNotifications, closeNotification, forgetNotification } from "../../desktop/core/notification-lifecycle.mjs";
 
 test("clearing a notification disables its click handler before closing it", () => {
   const calls = [];
@@ -27,5 +27,16 @@ test("application shutdown drains every retained desktop notification", () => {
   assert.equal(result.closed, 1);
   assert.equal(result.failed.length, 1);
   assert.match(result.failed[0].message, /close failed/);
+  assert.equal(notifications.size, 0);
+});
+
+test("a delayed close event from a replaced notification cannot forget the replacement", () => {
+  const previous = {};
+  const replacement = {};
+  const notifications = new Map([["notice-1", replacement]]);
+
+  assert.equal(forgetNotification(notifications, "notice-1", previous), false);
+  assert.equal(notifications.get("notice-1"), replacement);
+  assert.equal(forgetNotification(notifications, "notice-1", replacement), true);
   assert.equal(notifications.size, 0);
 });

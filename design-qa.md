@@ -604,4 +604,12 @@
 - The rebuilt Ubuntu package passed the approved WSL2 `Ubuntu-26.04` smoke on Ubuntu 26.04.1 LTS x64: the desktop process remained alive for 15 seconds, the second launch reused the primary instance, and ADB 37.0.1, Fastboot 37.0.1, scrcpy 4.1 and QIL ran without missing host libraries. Read-only discovery returned zero devices because USB is not passed through.
 - Final Windows SHA-256 is `b5113a8a82d5db6059651f521064353a2e33f2f73a818ff2c1f1c59776ccc8c9` (171,540,304 bytes). Final Ubuntu SHA-256 is `fce779f0fa3ce9edac768560af8fff77b74ee94c52e12839dfe06e2fa12c4ccb` (173,704,620 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Concurrent result clearing and notification attribution
+
+- A delayed `close` event from a replaced operating-system notification can no longer remove the newer notification that reused the same result ID. Registry cleanup verifies the exact notification object before deleting it.
+- Every task notification body now carries the frozen initiating-device name and explicit task type before the operation detail. This makes failure notifications self-contained even when the title or tool output omits one of those fields.
+- `清除全部` captures the visible result IDs before awaiting desktop-notification cleanup, then removes only that snapshot. A task that completes while notification cleanup is in flight remains in the session result list and keeps its notification.
+- The complete Node + Sites and packaged-release suite passes 276/276; full `npm audit`, including development dependencies, reports zero vulnerabilities. The rebuilt Ubuntu package again passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and four-tool smoke; USB remains unavailable to the WSL distribution.
+- Final Windows SHA-256 is `0e415b2f5cd98e7aab09c0f6d0a4c8b8d5b8ff8f5648b2ee39ea8c9f88edd25f` (171,540,105 bytes). Final Ubuntu SHA-256 is `2a4acf0b65261f5b8bef002e2e51a11bb38e02b2b4d23f0acf83c89155dd018f` (173,705,172 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 passed

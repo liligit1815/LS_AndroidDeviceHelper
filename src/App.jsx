@@ -44,7 +44,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { desktopApi as getDesktopApi, discoverDevices, loadDeviceDetails, selectPreferredDiscoveredDevice } from "./lib/desktop-api.js";
-import { createOperationResultTarget, normalizeSessionResult, upsertSessionResult } from "./lib/session-results.js";
+import { createOperationResultTarget, formatTaskNotificationBody, normalizeSessionResult, removeSessionResults, upsertSessionResult } from "./lib/session-results.js";
 import { supportsMirrorAudio } from "./lib/mirror-support.js";
 import { createAdbOperationTarget, resolveAdbOperationTarget } from "./lib/operation-target.js";
 import { matchesEdlSelection } from "./lib/edl-context.js";
@@ -1903,12 +1903,13 @@ export function App() {
   };
 
   const clearSessionResults = async () => {
+    const resultIds = new Set(sessionResults.map((item) => item.id));
     const notificationIds = [...new Set(sessionResults.map((item) => item.notificationId).filter(Boolean))];
     if (runtimeApi) {
       await Promise.all(notificationIds.map((notificationId) => runtimeApi.system.clearNotification(notificationId).catch(() => {})));
     }
-    setSessionResults([]);
-    setNotificationResult(null);
+    setSessionResults((current) => removeSessionResults(current, resultIds));
+    setNotificationResult((current) => current && resultIds.has(current.id) ? null : current);
   };
 
   const copyTaskResult = async (taskResult) => {
@@ -1951,7 +1952,7 @@ export function App() {
     };
     if (!runtimeApi) return normalized;
     try {
-      const response = await runtimeApi.system.notify({ id: normalized.notificationId, title: normalized.title, body: normalized.detail, result: normalized });
+      const response = await runtimeApi.system.notify({ id: normalized.notificationId, title: normalized.title, body: formatTaskNotificationBody(normalized), result: normalized });
       return { ...normalized, notificationId: response.id };
     } catch {
       return normalized;

@@ -388,6 +388,10 @@ test("session task results retain every parallel completion and clear matching n
   assert.match(source, /setSessionResults\(\(current\) => upsertSessionResult\(current, normalized\)\)/);
   assert.match(source, /results\.map\(\(result\) =>/);
   assert.match(source, /Promise\.all\(notificationIds\.map\(\(notificationId\) => runtimeApi\.system\.clearNotification/);
+  assert.match(source, /body: formatTaskNotificationBody\(normalized\)/);
+  assert.match(source, /setSessionResults\(\(current\) => removeSessionResults\(current, resultIds\)\)/);
+  assert.match(source, /resultIds\.has\(current\.id\) \? null : current/);
+  assert.doesNotMatch(source, /const clearSessionResults = async \(\) => \{[\s\S]{0,600}?setSessionResults\(\[\]\)/);
   assert.match(source, /清除全部/);
   assert.match(source, /const normalized = setResult\(result\);\s*setNotificationResult\(normalized\);/);
   assert.match(styles, /\.result-list\s*\{[^}]*overflow-y:\s*auto/);

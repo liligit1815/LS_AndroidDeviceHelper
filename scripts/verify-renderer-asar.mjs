@@ -51,6 +51,8 @@ export const REQUIRED_RENDERER_MARKERS = Object.freeze([
   "不完整目录未能立即删除，将在下次启动时重试",
   "Programmer 被目标设备拒绝",
   "Programmer 不兼容或无效，本次任务已结束",
+  "任务通知结果不能为空",
+  "任务结果清理标识不能为空",
 ]);
 
 export const REQUIRED_TASK_ERROR_MARKERS = Object.freeze([
