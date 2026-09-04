@@ -20,6 +20,7 @@ export const REQUIRED_RENDERER_MARKERS = Object.freeze([
   "Android 13（API 33）",
   "处理 ADB 离线",
   "ADB 设备离线",
+  "正在提交…",
   "SHA-256 自动复核完成",
   "清除全部",
   "任务结果缺少唯一标识",

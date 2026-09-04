@@ -91,8 +91,8 @@ test("ADB mode switches are blocked unless the selected device is authorized and
   const source = await readFile(path.join(projectDirectory, "src/App.jsx"), "utf8");
 
   assert.match(source, /selectedDevice\?\.mode === "adb" && selectedDevice\?\.state === "device" && selectedDevice\?\.online/);
-  assert.match(source, /disabled=\{!adbReady\}/);
-  assert.match(source, /disabled=\{!valid \|\| !matched \|\| !adbReady\}/);
+  assert.match(source, /disabled=\{!adbReady \|\| submitting\}/);
+  assert.match(source, /disabled=\{!valid \|\| !matched \|\| !adbReady \|\| submitting\}/);
   assert.match(source, /sourceDevice\.mode !== "adb" \|\| sourceDevice\.state !== "device" \|\| !sourceDevice\.online/);
   assert.match(source, /仅已授权且在线的 ADB 设备可执行模式切换/);
   assert.match(source, /仅已授权且在线的 ADB 设备可进入 9008/);
@@ -461,6 +461,68 @@ test("APK install distinguishes automatic-launch failure from installation failu
   assert.match(source, /error\.code === "ADB_AUTO_LAUNCH_FAILED"/);
   assert.match(source, /APK 已安装，自动启动失败/);
   assert.match(source, /APK 已安装，但自动启动失败/);
+});
+
+test("APK confirmation prevents accidental duplicate submission without blocking a later intentional install", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  const installModal = source.slice(source.indexOf("function InstallModal"), source.indexOf("function DowngradeConfirmModal"));
+  const downgradeModal = source.slice(source.indexOf("function DowngradeConfirmModal"), source.indexOf("function FlashCapacityWarningModal"));
+  for (const modalSource of [installModal, downgradeModal]) {
+    assert.match(modalSource, /const submittingRef = useRef\(false\)/);
+    assert.match(modalSource, /if \(submittingRef\.current\) return/);
+    assert.match(modalSource, /onClose=\{submitting \? undefined : onClose\}/);
+    assert.match(modalSource, /disabled=\{submitting/);
+    assert.match(modalSource, /正在提交…/);
+  }
+  assert.doesNotMatch(source.slice(source.indexOf("const executeInstall"), source.indexOf("const stopMirrorSession")), /install(?:Lock|Blocked|Conflict)/);
+});
+
+test("every high-risk flash warning accepts only one confirmation submission", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  const boundaries = [
+    ["function FastbootFlashWarningModal", "function EdlFlashWarningModal"],
+    ["function EdlFlashWarningModal", "function EdlPackageWarningModal"],
+    ["function EdlPackageWarningModal", "function FilePushConflictModal"],
+  ];
+  for (const [start, end] of boundaries) {
+    const modalSource = source.slice(source.indexOf(start), source.indexOf(end));
+    assert.match(modalSource, /const submittingRef = useRef\(false\)/);
+    assert.match(modalSource, /if \(submittingRef\.current\) return/);
+    assert.match(modalSource, /onClose=\{submitting \? undefined : onClose\}/);
+    assert.match(modalSource, /disabled=\{!acknowledged \|\| submitting\}/);
+    assert.match(modalSource, /正在提交…/);
+  }
+});
+
+test("mode changes, projection, and ADB recovery reject repeated confirmation clicks", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  for (const [start, end] of [
+    ["function MirrorModal", "function MirrorControlModal"],
+    ["function FastbootModal", "function EdlModal"],
+    ["function EdlModal", "export function App"],
+  ]) {
+    const modalSource = source.slice(source.indexOf(start), source.indexOf(end));
+    assert.match(modalSource, /const submittingRef = useRef\(false\)/);
+    assert.match(modalSource, /if \(submittingRef\.current/);
+    assert.match(modalSource, /onClose=\{submitting \? undefined : onClose\}/);
+    assert.match(modalSource, /正在提交…/);
+  }
+  const conflictModal = source.slice(source.indexOf("function AdbConflictModal"), source.indexOf("function FastbootModal"));
+  assert.match(conflictModal, /const restartingRef = useRef\(false\)/);
+  assert.match(conflictModal, /if \(restartingRef\.current\) return/);
+  assert.match(conflictModal, /onClose=\{restarting \? undefined : onClose\}/);
+  assert.match(conflictModal, /正在重启…/);
+});
+
+test("direct Fastboot and 9008 execution paths have synchronous re-entry guards", async () => {
+  const source = await readFile(path.join(projectDirectory, "src", "App.jsx"), "utf8");
+  for (const refName of ["fastbootFlashExecutionRef", "edlPartitionFlashExecutionRef", "edlBuildExecutionRef"]) {
+    assert.match(source, new RegExp(`const ${refName} = useRef\\(false\\)`));
+    assert.match(source, new RegExp(`if \\(${refName}\\.current\\) return`));
+    assert.match(source, new RegExp(`${refName}\\.current = true`));
+    assert.match(source, new RegExp(`${refName}\\.current = false`));
+  }
+  assert.match(source, /setModal\("fastboot-flash-warning"\);\s*fastbootFlashExecutionRef\.current = false;\s*return/);
 });
 
 test("mirror sessions are tracked per device and expose all required system controls", async () => {

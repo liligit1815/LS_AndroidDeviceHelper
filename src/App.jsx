@@ -1089,6 +1089,8 @@ function ModuleWorkspace({ active, onBack, onInstall, onMirror, onMirrorControls
 
 function InstallModal({ onClose, onConfirm, filePath, onBrowse, desktopMode, inspection, inspectionLoading, inspectionError, users, onUserChange, targetDevice }) {
   const [options, setOptions] = useState({ replace: true, downgrade: false, test: false, grant: true, launch: false, user: 0 });
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const fileName = filePath?.split(/[\\/]/).pop() || "LS 工具助手.apk";
   const target = inspection?.target;
   const installed = inspection?.installed;
@@ -1100,8 +1102,19 @@ function InstallModal({ onClose, onConfirm, filePath, onBrowse, desktopMode, ins
     setOptions((current) => ({ ...current, user }));
     onUserChange(user);
   };
+  const submit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm({ ...options });
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="安装 APK" eyebrow="ADB 任务" onClose={onClose}>
+    <Modal title="安装 APK" eyebrow="ADB 任务" onClose={submitting ? undefined : onClose}>
       <div className="file-preview"><span className="apk-icon">{target?.icon?.dataUrl ? <img src={target.icon.dataUrl} alt="应用图标" /> : <IconBrandAndroid size={26} />}</span><div><strong>{target?.appName || fileName}</strong><small>{target?.packageName || fileName} · {fileSize}</small></div><button type="button" onClick={() => onBrowse(options.user)}><IconFolder size={17} />重新选择</button></div>
       <div className="command-preview"><span>固定目标设备</span><strong>{targetDevice?.displayName || targetDevice?.name || targetDevice?.serial || "未指定"} · {targetDevice?.serial || "未知序列号"}</strong></div>
       {inspectionLoading && <div className="inspection-state"><IconLoader2 size={17} className="loader" />正在解析 APK 与查询设备上的已安装版本…</div>}
@@ -1120,52 +1133,104 @@ function InstallModal({ onClose, onConfirm, filePath, onBrowse, desktopMode, ins
         <Toggle label="安装完成后自动启动" hint={!target?.packageName ? "需要先成功解析 APK 包名" : target?.launcherActivity ? "在目标用户空间启动已解析的 Launcher Activity" : "未解析到组件，将在目标用户空间使用兼容方式启动"} checked={options.launch} disabled={!target?.packageName} onChange={(value) => setOptions({ ...options, launch: value })} />
       </div>
       <div className="user-select"><label htmlFor="android-user">目标用户空间</label><select id="android-user" value={options.user} onChange={(event) => setUser(event.target.value)}>{users.map((user) => <option key={user.id} value={user.id}>用户 {user.id}（{user.name}）</option>)}</select></div>
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>取消</button><button type="button" className="button-primary" onClick={() => onConfirm(options)} disabled={inspectionLoading || (desktopMode && !filePath)}><IconDownload size={17} />开始安装</button></footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose} disabled={submitting}>取消</button><button type="button" className="button-primary" onClick={submit} disabled={submitting || inspectionLoading || (desktopMode && !filePath)}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconDownload size={17} />}{submitting ? "正在提交…" : "开始安装"}</button></footer>
     </Modal>
   );
 }
 
 function DowngradeConfirmModal({ inspection, onClose, onConfirm }) {
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const submit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="确认降级安装" eyebrow="高风险确认" onClose={onClose} width="520px">
+    <Modal title="确认降级安装" eyebrow="高风险确认" onClose={submitting ? undefined : onClose} width="520px">
       <div className="warning-panel"><IconAlertTriangle size={22} /><div><strong>降级安装可能导致应用数据不兼容或启动失败</strong><p>目标版本：{inspection?.target?.versionName || "未知"}（{inspection?.target?.versionCode ?? "?"}）；设备版本：{inspection?.installed?.versionName || "未知"}（{inspection?.installed?.versionCode ?? "?"}）。</p></div></div>
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>取消</button><button type="button" className="button-danger" onClick={onConfirm}><IconDownload size={17} />确认降级并安装</button></footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose} disabled={submitting}>取消</button><button type="button" className="button-danger" onClick={submit} disabled={submitting}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconDownload size={17} />}{submitting ? "正在提交…" : "确认降级并安装"}</button></footer>
     </Modal>
   );
 }
 
 function FastbootFlashWarningModal({ inspection, onClose, onConfirm }) {
   const [acknowledged, setAcknowledged] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const submit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="确认高风险 Fastboot 刷写" eyebrow="镜像容量警告" onClose={onClose} width="570px">
+    <Modal title="确认高风险 Fastboot 刷写" eyebrow="镜像容量警告" onClose={submitting ? undefined : onClose} width="570px">
       <div className="edl-alert"><IconAlertTriangle size={27} /><div><strong>镜像展开后超过目标分区容量</strong><p>继续操作可能覆盖相邻数据并导致设备变砖。取消按钮默认聚焦，必须主动确认后才能写入。</p></div></div>
       <div className="flash-warning-list">{(inspection?.warnings || []).map((warning) => <div key={`${warning.code}-${warning.partition}`}><IconAlertTriangle size={16} /><span>{warning.message}</span></div>)}</div>
-      <label className="risk-check"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓风险并确认执行</strong></label>
-      <footer className="modal-actions"><button type="button" className="button-quiet" autoFocus onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!acknowledged} onClick={onConfirm}><IconDownload size={17} />确认继续刷写</button></footer>
+      <label className="risk-check"><input type="checkbox" checked={acknowledged} disabled={submitting} onChange={(event) => setAcknowledged(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓风险并确认执行</strong></label>
+      <footer className="modal-actions"><button type="button" className="button-quiet" autoFocus disabled={submitting} onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!acknowledged || submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconDownload size={17} />}{submitting ? "正在提交…" : "确认继续刷写"}</button></footer>
     </Modal>
   );
 }
 
 function EdlFlashWarningModal({ inspection, onClose, onConfirm }) {
   const [acknowledged, setAcknowledged] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const submit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="确认高风险分区刷写" eyebrow="9008 写入警告" onClose={onClose} width="560px">
+    <Modal title="确认高风险分区刷写" eyebrow="9008 写入警告" onClose={submitting ? undefined : onClose} width="560px">
       <div className="edl-alert"><IconAlertTriangle size={27} /><div><strong>继续操作可能导致设备变砖或数据永久丢失</strong><p>目标分区：{inspection?.partition?.name || "未知"}；镜像格式：{inspection?.image?.format || "未知"}。以下校验项需要由用户主动确认。</p></div></div>
       <div className="flash-warning-list">{(inspection?.warnings || []).map((warning) => <div key={warning.code}><IconAlertTriangle size={16} /><span>{warning.message}</span></div>)}</div>
-      <label className="risk-check"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓风险并确认执行</strong></label>
-      <footer className="modal-actions"><button type="button" className="button-quiet" autoFocus onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!acknowledged} onClick={onConfirm}><IconDownload size={17} />确认继续刷写</button></footer>
+      <label className="risk-check"><input type="checkbox" checked={acknowledged} disabled={submitting} onChange={(event) => setAcknowledged(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓风险并确认执行</strong></label>
+      <footer className="modal-actions"><button type="button" className="button-quiet" autoFocus disabled={submitting} onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!acknowledged || submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconDownload size={17} />}{submitting ? "正在提交…" : "确认继续刷写"}</button></footer>
     </Modal>
   );
 }
 
 function EdlPackageWarningModal({ inspection, onClose, onConfirm }) {
   const [acknowledged, setAcknowledged] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const submit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="确认高风险整包刷写" eyebrow="9008 整包校验警告" onClose={onClose} width="590px">
+    <Modal title="确认高风险整包刷写" eyebrow="9008 整包校验警告" onClose={submitting ? undefined : onClose} width="590px">
       <div className="edl-alert"><IconAlertTriangle size={27} /><div><strong>继续操作可能导致设备变砖或数据永久丢失</strong><p>刷机包：{inspection?.packageInfo?.directory?.split(/[\\/]/).pop() || "未知目录"}。以下镜像长度异常需要由用户主动确认。</p></div></div>
       <div className="flash-warning-list">{(inspection?.packageInfo?.warnings || []).map((warning, index) => <div key={`${warning.code}-${warning.filename}-${index}`}><IconAlertTriangle size={16} /><span>{warning.message || `${warning.filename}：镜像大小 ${formatPartitionSize(warning.imageSize)} 超过 XML 定义容量 ${formatPartitionSize(warning.capacity)}，可能导致设备变砖`}</span></div>)}</div>
-      <label className="risk-check"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓风险并确认执行</strong></label>
-      <footer className="modal-actions"><button type="button" className="button-quiet" autoFocus onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!acknowledged} onClick={onConfirm}><IconDownload size={17} />确认继续刷写</button></footer>
+      <label className="risk-check"><input type="checkbox" checked={acknowledged} disabled={submitting} onChange={(event) => setAcknowledged(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已知晓风险并确认执行</strong></label>
+      <footer className="modal-actions"><button type="button" className="button-quiet" autoFocus disabled={submitting} onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!acknowledged || submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconDownload size={17} />}{submitting ? "正在提交…" : "确认继续刷写"}</button></footer>
     </Modal>
   );
 }
@@ -1195,9 +1260,22 @@ function MirrorModal({ onClose, onConfirm, device, details }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [audio, setAudio] = useState(audioSupported);
   const [clipboard, setClipboard] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const bitRate = { 标准: 8, 高清: 16, 超清: 24, 原画: 32 }[quality];
+  const submit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm({ quality: { 标准: "standard", 高清: "high", 超清: "ultra", 原画: "original" }[quality], maxFps, audio: audioSupported && audio, clipboard, fullscreen, orientation: orientation === "auto" ? undefined : Number(orientation) });
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="开始设备投屏" eyebrow="SCRCPY" onClose={onClose} width="560px">
+    <Modal title="开始设备投屏" eyebrow="SCRCPY" onClose={submitting ? undefined : onClose} width="560px">
       <div className="mirror-device"><span><IconDeviceMobile size={25} /></span><div><strong>{device?.name || "NX809J"}</strong><small>{device?.transport === "wireless" ? "无线局域网" : "USB 有线"}</small></div><em>预计首帧 ≤ {device?.transport === "wireless" ? "2.5" : "1.5"} 秒</em></div>
       <div className="quality-row"><span>投屏质量</span><div>{["标准", "高清", "超清", "原画"].map((item) => <button key={item} className={quality === item ? "active" : ""} type="button" onClick={() => setQuality(item)}>{item}</button>)}</div></div>
       <div className="quality-row"><span>帧率上限</span><div>{[120, 60].map((item) => <button key={item} className={maxFps === item ? "active" : ""} type="button" onClick={() => setMaxFps(item)}>{item} FPS</button>)}</div></div>
@@ -1208,7 +1286,7 @@ function MirrorModal({ onClose, onConfirm, device, details }) {
         <Toggle label="启动时全屏" checked={fullscreen} onChange={setFullscreen} />
       </div>
       <div className="feature-chips"><span><IconDeviceDesktop size={15} />{quality === "原画" ? "设备原生分辨率" : "最长边 1920px"}</span><span>{maxFps} FPS</span><span>{bitRate} Mbps</span><span>低延迟优先</span></div>
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>取消</button><button type="button" className="button-primary" onClick={() => onConfirm({ quality: { 标准: "standard", 高清: "high", 超清: "ultra", 原画: "original" }[quality], maxFps, audio: audioSupported && audio, clipboard, fullscreen, orientation: orientation === "auto" ? undefined : Number(orientation) })}><IconScreenShare size={17} />开始投屏</button></footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" disabled={submitting} onClick={onClose}>取消</button><button type="button" className="button-primary" disabled={submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconScreenShare size={17} />}{submitting ? "正在提交…" : "开始投屏"}</button></footer>
     </Modal>
   );
 }
@@ -1339,32 +1417,49 @@ function WirelessModal({ onClose, onPair, onConnect, onReconnect, onDelete, favo
 
 function AdbConflictModal({ conflict, onClose, onCopyCommands, onRestart }) {
   const [restarting, setRestarting] = useState(false);
+  const restartingRef = useRef(false);
   const title = conflict?.category === "PORT_OCCUPIED" ? "ADB 端口被占用" : conflict?.category === "DEVICE_OFFLINE" ? "ADB 设备离线" : "ADB 版本冲突";
   const restart = async () => {
+    if (restartingRef.current) return;
+    restartingRef.current = true;
     setRestarting(true);
     try {
       await onRestart();
     } finally {
+      restartingRef.current = false;
       setRestarting(false);
     }
   };
   return (
-    <Modal title={title} eyebrow="ADB 服务异常" onClose={onClose} width="560px">
+    <Modal title={title} eyebrow="ADB 服务异常" onClose={restarting ? undefined : onClose} width="560px">
       <div className="warning-panel"><IconAlertTriangle size={22} /><div><strong>应用不会静默终止外部 ADB 服务</strong><p>{conflict?.message || "检测到 ADB Server 运行异常。"}</p></div></div>
       <div className="command-block"><span>可手动执行</span><code>adb kill-server<br />adb start-server</code><button type="button" onClick={onCopyCommands}>复制处理命令</button></div>
       <div className="wireless-hint conflict-hint"><IconInfoCircle size={17} /><span>确认重启后，应用将使用内置 ADB 执行 kill-server / start-server，这可能中断其他正在使用 ADB 的程序。</span></div>
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>暂不处理</button><button type="button" className="button-primary" disabled={restarting} onClick={restart}>{restarting ? <IconLoader2 className="loader" size={17} /> : <IconRefresh size={17} />}确认并重启 ADB 服务</button></footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" disabled={restarting} onClick={onClose}>暂不处理</button><button type="button" className="button-primary" disabled={restarting} onClick={restart}>{restarting ? <IconLoader2 className="loader" size={17} /> : <IconRefresh size={17} />}{restarting ? "正在重启…" : "确认并重启 ADB 服务"}</button></footer>
     </Modal>
   );
 }
 
 function FastbootModal({ onClose, onConfirm, device, details, adbReady }) {
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const submit = async () => {
+    if (submittingRef.current || !adbReady) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="重启到 Fastboot" eyebrow="模式切换" onClose={onClose} width="500px">
+    <Modal title="重启到 Fastboot" eyebrow="模式切换" onClose={submitting ? undefined : onClose} width="500px">
       <div className="warning-panel"><IconAlertTriangle size={22} /><div><strong>设备将暂时断开 ADB 连接</strong><p>应用将在 30 秒关联窗口内自动识别该设备的 Bootloader Fastboot 状态。</p></div></div>
       <div className="command-preview"><span>目标设备</span><strong>{device?.name || "NX809J"} · {details?.deviceCode || details?.product || "设备信息待获取"}</strong><span>执行操作</span><strong>adb reboot bootloader</strong></div>
       {!adbReady && <div className="modal-error"><IconAlertTriangle size={16} />仅已授权且在线的 ADB 设备可执行模式切换，请检查手机授权状态后刷新设备列表。</div>}
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>取消</button><button type="button" className="button-primary" disabled={!adbReady} onClick={onConfirm}><IconRotate size={17} />确认重启</button></footer>
+      <footer className="modal-actions"><button type="button" className="button-quiet" disabled={submitting} onClick={onClose}>取消</button><button type="button" className="button-primary" disabled={!adbReady || submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconRotate size={17} />}{submitting ? "正在提交…" : "确认重启"}</button></footer>
     </Modal>
   );
 }
@@ -1372,18 +1467,31 @@ function FastbootModal({ onClose, onConfirm, device, details, adbReady }) {
 function EdlModal({ onClose, onConfirm, device, models, selectedModelCode, onModelChange, matched, adbReady }) {
   const [checked, setChecked] = useState(false);
   const [phrase, setPhrase] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const valid = checked && phrase === RISK_TEXT;
   const selectedModel = models.find((model) => model.code === selectedModelCode);
+  const submit = async () => {
+    if (submittingRef.current || !valid || !matched || !adbReady) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await onConfirm(selectedModelCode);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
   return (
-    <Modal title="进入 9008 模式" eyebrow="高风险操作" onClose={onClose} width="620px">
+    <Modal title="进入 9008 模式" eyebrow="高风险操作" onClose={submitting ? undefined : onClose} width="620px">
       <div className="edl-alert"><IconAlertTriangle size={27} /><div><strong>该操作可能导致设备变砖或数据永久丢失</strong><p>仅支持已验证机型。进入 9008 后，将使用预选机型的内置 Programmer 进行 Sahara 握手与 Firehose 硬件复核。</p></div></div>
-      <label className="edl-model-select"><span>从 35 个正式支持目录中预选机型</span><select value={selectedModelCode} onChange={(event) => onModelChange(event.target.value)}><option value="">请选择机型目录</option>{models.map((model) => <option key={model.code} value={model.code}>{model.code} · {model.name} · {model.soc}</option>)}</select></label>
+      <label className="edl-model-select"><span>从 35 个正式支持目录中预选机型</span><select value={selectedModelCode} disabled={submitting} onChange={(event) => onModelChange(event.target.value)}><option value="">请选择机型目录</option>{models.map((model) => <option key={model.code} value={model.code}>{model.code} · {model.name} · {model.soc}</option>)}</select></label>
       <div className="supported-device"><span><IconCpu size={20} /></span><div><small>ADB 当前设备核对</small><strong>{device?.name || "未知设备"} · {selectedModel ? `已预选 ${selectedModel.code}` : "尚未预选机型"}</strong></div><em>{matched ? <><IconCircleCheck size={15} />一致</> : "禁止进入"}</em></div>
       {!adbReady && <div className="modal-error"><IconAlertTriangle size={16} />仅已授权且在线的 ADB 设备可进入 9008，请检查手机授权状态后刷新设备列表。</div>}
       {!matched && selectedModelCode && <div className="modal-error"><IconAlertTriangle size={16} />预选目录与当前 ADB 设备信息不一致，禁止执行 adb reboot edl。</div>}
-      <label className="risk-check"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已阅读并理解上述风险后果</strong></label>
-      <label className="risk-input"><span>请逐字输入以下确认文本</span><code>{RISK_TEXT}</code><input value={phrase} onChange={(event) => setPhrase(event.target.value)} placeholder="在此输入完整确认文本" /></label>
-      <footer className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!valid || !matched || !adbReady} onClick={() => onConfirm(selectedModelCode)}><IconTool size={17} />确认并进入 9008</button></footer>
+      <label className="risk-check"><input type="checkbox" checked={checked} disabled={submitting} onChange={(event) => setChecked(event.target.checked)} /><span><IconCheck size={13} /></span><strong>我已阅读并理解上述风险后果</strong></label>
+      <label className="risk-input"><span>请逐字输入以下确认文本</span><code>{RISK_TEXT}</code><input value={phrase} disabled={submitting} onChange={(event) => setPhrase(event.target.value)} placeholder="在此输入完整确认文本" /></label>
+      <footer className="modal-actions"><button type="button" className="button-quiet" disabled={submitting} onClick={onClose}>取消</button><button type="button" className="button-danger" disabled={!valid || !matched || !adbReady || submitting} onClick={submit}>{submitting ? <IconLoader2 className="loader" size={17} /> : <IconTool size={17} />}{submitting ? "正在提交…" : "确认并进入 9008"}</button></footer>
     </Modal>
   );
 }
@@ -1393,6 +1501,9 @@ export function App() {
   const deviceDetailsRequestRef = useRef(0);
   const apkInspectionRequestRef = useRef(0);
   const androidUsersRequestRef = useRef(0);
+  const fastbootFlashExecutionRef = useRef(false);
+  const edlPartitionFlashExecutionRef = useRef(false);
+  const edlBuildExecutionRef = useRef(false);
   const desktopMode = Boolean(runtimeApi);
   const forceOnboardingPreview = !desktopMode && hasPreviewFlag("onboarding");
   const forceReadonlyToolPreview = !desktopMode && hasPreviewFlag("readonly-tool");
@@ -2358,6 +2469,8 @@ export function App() {
       showToast("当前 9008 刷写上下文已失效，请重新扫描并选择镜像", "warning");
       return;
     }
+    if (edlPartitionFlashExecutionRef.current) return;
+    edlPartitionFlashExecutionRef.current = true;
     setModal(null);
     setEdlFlashRunning(true);
     setTask({ name: `9008 刷入 ${flashInspection.partition?.name || edlFlashPartitionId}`, kind: "9008 分区刷写", progress: 18, step: "正在写入分区，任务不可取消", status: "running", deviceName: resultTarget.deviceName });
@@ -2379,6 +2492,7 @@ export function App() {
       setResult(taskResult);
       showToast(error.message || "刷写失败，请手动长按电源键重启", "warning");
     } finally {
+      edlPartitionFlashExecutionRef.current = false;
       setEdlFlashRunning(false);
     }
   };
@@ -2457,6 +2571,8 @@ export function App() {
       showToast("整包刷写上下文不完整，请重新选择目录并主动选择刷后动作", "warning");
       return;
     }
+    if (edlBuildExecutionRef.current) return;
+    edlBuildExecutionRef.current = true;
     setModal(null);
     setEdlBuildRunning(true);
     setTask({ name: `9008 整包刷入 ${model.code}`, kind: "9008 整包刷写", progress: 12, step: "正在执行 QIL 整包写入，任务不可取消", status: "running", deviceName: resultTarget.deviceName });
@@ -2479,6 +2595,7 @@ export function App() {
       setResult(taskResult);
       showToast(error.message || "整包刷写失败，请手动长按电源键重启", "warning");
     } finally {
+      edlBuildExecutionRef.current = false;
       setEdlBuildRunning(false);
     }
   };
@@ -2504,6 +2621,8 @@ export function App() {
       showToast("请先选择已连接的 Fastboot 设备", "warning");
       return;
     }
+    if (fastbootFlashExecutionRef.current) return;
+    fastbootFlashExecutionRef.current = true;
     const resultTarget = createOperationResultTarget(selectedDevice, "Fastboot 设备");
     const payload = { serial: selectedDevice.serial, partition, slot, imagePath };
     if (!warningsConfirmed) {
@@ -2513,9 +2632,11 @@ export function App() {
         if (inspection.warnings?.length) {
           setPendingFastbootFlash(payload);
           setModal("fastboot-flash-warning");
+          fastbootFlashExecutionRef.current = false;
           return;
         }
       } catch (error) {
+        fastbootFlashExecutionRef.current = false;
         const taskResult = await sendTaskNotification({ notificationId: crypto.randomUUID(), title: "Fastboot 刷写已阻断", detail: `${selectedDevice.name} · Fastboot 写入前检查 · ${formatTaskError(error)}`, kind: "Fastboot 刷写", tone: "warning", deviceName: resultTarget.deviceName, completedAtText: new Date().toLocaleString("zh-CN", { hour12: false }) });
         setResult(taskResult);
         showToast(error.message || "目标分区或镜像检查失败", "warning");
@@ -2538,6 +2659,7 @@ export function App() {
       setResult(taskResult);
       showToast(error.message || "Fastboot 刷写失败", "warning");
     } finally {
+      fastbootFlashExecutionRef.current = false;
       setFastbootFlashInspection(null);
     }
   };

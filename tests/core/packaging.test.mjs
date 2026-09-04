@@ -117,6 +117,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     "安装目标设备已断开或失去授权",
     "原目标设备已断开或失去授权",
     "设备端刚出现同名文件，请重新选择处理方式",
+    "正在提交…",
     "本次 9008 任务已结束，禁止继续读写；请手动长按电源键重启设备",
     "已清理",
     "上次中断的不完整 9008 备份目录",

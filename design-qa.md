@@ -556,6 +556,14 @@
 - The final Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance and ADB/Fastboot/scrcpy/QIL smoke. USB is still not passed through, so Linux device-side acceptance remains pending.
 - Final Windows SHA-256 is `b3fd6c10f2db6bfc1c2e21ce50376eb568860c838d167a468d1ea5e1beb8c6f1` (171,537,955 bytes). Final Ubuntu SHA-256 is `81da17255768d2a3a6097cafc8117b92cd3d163af5bf10a0819b35535f6f1174` (173,698,850 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Confirmation re-entry protection and Ubuntu 26.04 WSL2 iteration
+
+- APK install, downgrade confirmation, projection startup, ADB service recovery, ADB-to-Fastboot, ADB-to-9008, and every Fastboot/9008 risk-warning dialog now use synchronous re-entry guards. A rapid repeated click can submit only the first confirmation; the active dialog disables closing and shows a truthful `正在提交…` or `正在重启…` state.
+- Fastboot direct flash, 9008 partition flash, and 9008 full-package flash also have operation-level guards before the first asynchronous boundary. This closes the no-warning execution path without changing the approved concurrency policy: later intentional APK tasks remain possible, different devices may still run in parallel, and 9008 remains globally single-device.
+- The complete Node + Sites and packaged-release suite passes 261/261; full `npm audit`, including development dependencies, reports zero vulnerabilities.
+- The rebuilt Ubuntu package passed the approved WSL2 `Ubuntu-26.04` environment on Ubuntu 26.04.1 LTS x64: the desktop process remained alive for 15 seconds, a second launch reused the primary instance, and ADB, Fastboot, scrcpy and QIL all started without missing host libraries. The product baseline remains Ubuntu 22.04+ x64; USB is not passed through in WSL2, so Linux device-side acceptance remains pending.
+- Final Windows SHA-256 is `9dde0784c5ad7e868b87e950ea14806f8a304b40eff07cfe58fa826fdcd6a3a3` (171,538,786 bytes). Final Ubuntu SHA-256 is `3d377ee3a698d92afe2428858bdfc5126b999b27d0103567091f85535b8bcea1` (173,695,782 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed
