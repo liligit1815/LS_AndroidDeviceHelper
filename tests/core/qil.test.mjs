@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  attachBackupCleanupResult,
   classifyBackupPartitions,
   cleanupQilLogsForPid,
   cleanupIncompleteBackups,
@@ -1220,6 +1221,18 @@ test("backup auto-verification failure deletes the incomplete staging directory"
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
+});
+
+test("backup cleanup reports deletion separately from deferred startup recovery", async () => {
+  const deleted = await attachBackupCleanupResult(new Error("backup failed"), async () => {});
+  assert.deepEqual(deleted.backupCleanup, { status: "deleted" });
+  assert.equal(deleted.message, "backup failed");
+
+  const deferred = await attachBackupCleanupResult(new Error("backup failed"), async () => {
+    throw new Error("permission denied");
+  });
+  assert.deepEqual(deferred.backupCleanup, { status: "deferred" });
+  assert.match(deferred.message, /下次启动时重试：permission denied/);
 });
 
 test("logical super backup concatenates extents and emits restorable file offsets", async () => {

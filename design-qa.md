@@ -496,6 +496,15 @@
 - Full `npm audit`, including development dependencies, remains at zero vulnerabilities. The complete Node + Sites and packaged-release suite passes 244/244. The final Ubuntu package passed the approved Ubuntu 26.04.1 WSL2 15-second desktop, single-instance, ELF compatibility and four-tool smoke; USB remains unavailable in WSL.
 - Final Windows SHA-256 is `401e367aeb6daa937c89afcf930da3a4f3f4c6115b5e7d8590ad5a79178b9453` (171,537,813 bytes). Final Ubuntu SHA-256 is `e767ac47fd9c91c7ccfb502b29836a8780fb4bc9acf02eb775a78f71e5328993` (173,696,886 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
 
+## Backup-cleanup truthfulness and maintenance-isolation iteration
+
+- A failed 9008 backup now reports the cleanup outcome returned by the desktop process. Immediate deletion is shown only after the owned incomplete directory is actually removed; a cleanup failure is labeled for retry on the next application start instead of being misreported as deleted.
+- Tool-directory migration is rejected while any task is running, is itself tracked as a maintenance task, and blocks new work until the copy, settings persistence and registry switch have completed. A failed registry switch rolls the saved tool path back to its previous value.
+- Task admission now uses a nested pause counter, so tool migration and tray shutdown can overlap without either path prematurely re-enabling new tasks.
+- The complete Node + Sites and packaged-release suite passes 246/246, and full `npm audit` including development dependencies reports zero vulnerabilities.
+- The rebuilt Ubuntu package passed the approved WSL2 `Ubuntu-26.04` environment on Ubuntu 26.04.1 LTS x64: all 34 host ELF files remain inside the Ubuntu 22.04 compatibility baseline; the desktop process remained alive for 15 seconds; second launch reused the primary instance; ADB, Fastboot, scrcpy and QIL executed without missing libraries. USB is still not passed through, so Linux device-side acceptance remains pending.
+- Final Windows SHA-256 is `a04e309a7c267849b9dd6cf4f327ced03bbdc6a35d12d3ba77da9f7531eec977` (171,538,087 bytes). Final Ubuntu SHA-256 is `5e113fb3c7bb75dd06787fcddcaacf1d31b354ca303e546fb1ac5de4d0d8a5d6` (173,698,472 bytes). Both checksum files verify successfully; Windows Authenticode remains `NotSigned`.
+
 ## Final result
 
 passed

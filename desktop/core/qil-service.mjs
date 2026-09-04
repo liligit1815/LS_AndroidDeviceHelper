@@ -503,6 +503,18 @@ export async function discardBackupTransaction(transaction) {
   await forgetBackupTransaction(transaction);
 }
 
+export async function attachBackupCleanupResult(error, cleanup) {
+  const failure = error instanceof Error ? error : new Error(String(error));
+  try {
+    await cleanup();
+    failure.backupCleanup = { status: "deleted" };
+  } catch (cleanupError) {
+    failure.backupCleanup = { status: "deferred" };
+    failure.message = `${failure.message}；不完整备份清理失败，将在下次启动时重试：${cleanupError.message}`;
+  }
+  return failure;
+}
+
 export async function cleanupIncompleteBackups(journalPath) {
   const entries = await readBackupJournal(journalPath);
   const remaining = [];
@@ -1941,13 +1953,10 @@ export class QilService {
         : (await rename(stagingDirectory, finalDirectory), { committed: true, recoveryWarning: null });
       return { outputDirectory: finalDirectory, partitionCount: selected.length, fileCount: manifestFiles.length, manifest, verification: backupVerification, recoveryWarning: commit.recoveryWarning };
     } catch (error) {
-      try {
+      throw await attachBackupCleanupResult(error, async () => {
         if (backupTransaction) await discardBackupTransaction(backupTransaction);
         else await rm(stagingDirectory, { recursive: true, force: true });
-      } catch (cleanupError) {
-        error.message = `${error.message}；不完整备份清理失败，将在下次启动时重试：${cleanupError.message}`;
-      }
-      throw error;
+      });
     } finally {
       this.partitionScans.delete(String(scanToken));
       await rm(scan.workingDirectory, { recursive: true, force: true });

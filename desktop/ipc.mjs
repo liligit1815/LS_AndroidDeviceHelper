@@ -40,6 +40,9 @@ function quoteShellPath(value) {
 }
 
 function publicError(error) {
+  const backupCleanupStatus = new Set(["deleted", "deferred"]).has(error?.backupCleanup?.status)
+    ? error.backupCleanup.status
+    : null;
   const facts = error?.facts && typeof error.facts === "object" ? {
     edlChipId: error.facts.edlChipId ?? null,
     hwid: error.facts.hwid ?? null,
@@ -60,6 +63,7 @@ function publicError(error) {
     exitCode: error?.exitCode ?? null,
     timedOut: Boolean(error?.timedOut),
     modelCode: error?.modelCode ?? null,
+    backupCleanup: backupCleanupStatus ? { status: backupCleanupStatus } : null,
     facts,
   };
 }
@@ -224,11 +228,36 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   });
   register(ipcMain, "system:tool-migration-plan", async ({ targetRoot }) => buildToolMigrationPlan({ sourceRoot: registry.toolRoot, targetRoot }));
   register(ipcMain, "system:migrate-tools", async ({ targetRoot, decisions }) => {
-    const result = await migrateToolDirectory({ sourceRoot: registry.toolRoot, targetRoot, decisions });
-    await registry.setToolRoot(result.targetRoot);
-    const currentSettings = await readDesktopSettings(app.getPath("userData"));
-    await writeDesktopSettings(app.getPath("userData"), { ...currentSettings, toolRoot: result.targetRoot });
-    return { ...result, toolRoot: registry.toolRoot };
+    if (registry.coordinator.list().length > 0) {
+      const error = new Error("存在执行中任务，请等待全部任务结束后再迁移工具目录");
+      error.code = "TASK_CONFLICT";
+      throw error;
+    }
+    return runTracked(registry, {
+      deviceKey: "system:tools",
+      type: "tool-migration",
+      title: "迁移工具目录",
+    }, async () => {
+      registry.coordinator.pauseNewTasks();
+      try {
+        const result = await migrateToolDirectory({ sourceRoot: registry.toolRoot, targetRoot, decisions });
+        const currentSettings = await readDesktopSettings(app.getPath("userData"));
+        await writeDesktopSettings(app.getPath("userData"), { ...currentSettings, toolRoot: result.targetRoot });
+        try {
+          await registry.setToolRoot(result.targetRoot);
+        } catch (error) {
+          try {
+            await writeDesktopSettings(app.getPath("userData"), currentSettings);
+          } catch (rollbackError) {
+            error.message = `${error.message}；工具目录设置回退失败：${rollbackError.message}`;
+          }
+          throw error;
+        }
+        return { ...result, toolRoot: registry.toolRoot };
+      } finally {
+        registry.coordinator.resumeNewTasks();
+      }
+    });
   });
   register(ipcMain, "tasks:list", () => registry.coordinator.list());
   register(ipcMain, "association:begin", (payload) => registry.associations.begin(payload));

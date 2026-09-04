@@ -268,6 +268,7 @@ test("mode-switch polling passes the remaining end-to-end deadline into every de
 test("a read-only tool root prompts for a writable directory after first-run gates", async () => {
   const source = await readFile(path.join(projectDirectory, "src/App.jsx"), "utf8");
   const styles = await readFile(path.join(projectDirectory, "src/styles.css"), "utf8");
+  const ipc = await readFile(path.join(projectDirectory, "desktop/ipc.mjs"), "utf8");
 
   assert.match(source, /function ReadOnlyToolRootModal/);
   assert.match(source, /当前工具目录不可写/);
@@ -278,6 +279,11 @@ test("a read-only tool root prompts for a writable directory after first-run gat
   assert.match(source, /setToolWritablePromptDismissed\(true\)/);
   assert.match(source, /modal === "tool-migration".*onClose=\{\(\) => \{ setToolWritablePromptDismissed\(true\);/);
   assert.match(styles, /\.readonly-tool-hero\s*\{/);
+  assert.match(ipc, /存在执行中任务，请等待全部任务结束后再迁移工具目录/);
+  assert.match(ipc, /type: "tool-migration"/);
+  assert.match(ipc, /registry\.coordinator\.pauseNewTasks\(\)/);
+  assert.match(ipc, /registry\.coordinator\.resumeNewTasks\(\)/);
+  assert.match(ipc, /工具目录设置回退失败/);
 });
 
 test("third-party Programmer forwards both confirmations to the protected backend", async () => {
@@ -347,7 +353,12 @@ test("task results retain structured context, complete errors and a copy action"
   assert.match(ipc, /exitCode: error\?\.exitCode/);
   assert.match(ipc, /modelCode: error\?\.modelCode/);
   assert.match(ipc, /timedOut: Boolean\(error\?\.timedOut\)/);
+  assert.match(ipc, /backupCleanup: backupCleanupStatus \? \{ status: backupCleanupStatus \} : null/);
   assert.match(ipc, /edlChipId: error\.facts\.edlChipId/);
+  assert.match(source, /function backupCleanupDetail\(error\)/);
+  assert.match(source, /不完整目录未能立即删除，将在下次启动时重试/);
+  assert.match(source, /不完整目录清理状态未确认，请检查错误详情/);
+  assert.match(source, /失败时立即清理不完整目录，无法删除时将在下次启动重试/);
   assert.match(source, /任务状态/);
   assert.match(source, /设备：\$\{deviceName\}/);
   assert.match(source, /任务类型：\$\{current\.kind/);

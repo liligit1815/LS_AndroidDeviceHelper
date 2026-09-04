@@ -828,6 +828,19 @@ test("task coordinator rejects new work only during the shutdown boundary", () =
   assert.doesNotThrow(() => tasks.start({ id: "after-cancel", deviceKey: "A", type: "apk-install" }));
 });
 
+test("task coordinator keeps nested maintenance and shutdown pauses independent", () => {
+  const tasks = new TaskCoordinator();
+  assert.equal(tasks.pauseNewTasks(), 1);
+  assert.equal(tasks.pauseNewTasks(), 2);
+  assert.equal(tasks.resumeNewTasks(), 1);
+  assert.equal(tasks.acceptingTasks, false);
+  assert.throws(() => tasks.start({ id: "blocked", deviceKey: "A", type: "apk-install" }), /应用正在退出/);
+  assert.equal(tasks.resumeNewTasks(), 0);
+  assert.equal(tasks.acceptingTasks, true);
+  assert.equal(tasks.start({ id: "accepted", deviceKey: "A", type: "apk-install" }).id, "accepted");
+  tasks.finish("accepted");
+});
+
 test("service registry clears task state only after its child processes terminate", async () => {
   const registry = new ServiceRegistry({ toolRoot: path.join(os.tmpdir(), "unused-tools") });
   registry.coordinator.start({ id: "edl-write", deviceKey: "EDL-A", type: "edl-flash" });

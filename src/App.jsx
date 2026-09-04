@@ -209,6 +209,12 @@ function formatTaskError(error) {
   return details.join("\n\n");
 }
 
+function backupCleanupDetail(error) {
+  if (error?.backupCleanup?.status === "deleted") return "不完整目录已删除";
+  if (error?.backupCleanup?.status === "deferred") return "不完整目录未能立即删除，将在下次启动时重试";
+  return "不完整目录清理状态未确认，请检查错误详情";
+}
+
 function shortCompletedTime(value) {
   const text = String(value || "");
   return text.match(/\b\d{1,2}:\d{2}(?::\d{2})?\b/)?.[0] || "刚刚";
@@ -1001,7 +1007,7 @@ function EdlWorkspace({ content, onBack, onProbe, onScan, onBackup, onFlashParti
                     </section>
                   ))}
                 </div>
-                <div className="warning-inline"><IconAlertTriangle size={17} /><span>备份任务不可取消；失败时自动删除不完整目录。默认同时读取各 LUN 主、备 GPT。</span></div>
+                <div className="warning-inline"><IconAlertTriangle size={17} /><span>备份任务不可取消；失败时立即清理不完整目录，无法删除时将在下次启动重试。默认同时读取各 LUN 主、备 GPT。</span></div>
                 <button type="button" className="module-danger" disabled={counts.selected === 0 || backupRunning} onClick={() => onBackup([...selectedIds])}>{backupRunning ? <IconLoader2 size={16} className="loader" /> : <IconFolder size={16} />}{backupRunning ? "正在备份，禁止取消" : `选择目录并备份 ${counts.selected} 个分区`}</button>
               </div>
             )}
@@ -2277,9 +2283,9 @@ export function App() {
     } catch (error) {
       setEdlPartitionScan(null);
       setTask(null);
-      const taskResult = await sendTaskNotification({ notificationId: crypto.randomUUID(), title: "9008 全分区备份失败", detail: `${model.code} · ${formatTaskError(error)} · 不完整目录已删除`, kind: "9008 备份", tone: "warning", deviceName: resultTarget.deviceName, completedAtText: new Date().toLocaleString("zh-CN", { hour12: false }) });
+      const taskResult = await sendTaskNotification({ notificationId: crypto.randomUUID(), title: "9008 全分区备份失败", detail: `${model.code} · ${formatTaskError(error)} · ${backupCleanupDetail(error)}`, kind: "9008 备份", tone: "warning", deviceName: resultTarget.deviceName, completedAtText: new Date().toLocaleString("zh-CN", { hour12: false }) });
       setResult(taskResult);
-      showToast(error.message || "9008 备份失败，不完整目录已删除", "warning");
+      showToast(error.message || `9008 备份失败，${backupCleanupDetail(error)}`, "warning");
     } finally {
       setEdlBackupRunning(false);
     }

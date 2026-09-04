@@ -15,6 +15,7 @@ export class TaskCoordinator {
     this.maxParallel = maxParallel;
     this.tasks = new Map();
     this.inflightRuns = new Map();
+    this.pauseDepth = 0;
     this.acceptingTasks = true;
   }
 
@@ -55,11 +56,15 @@ export class TaskCoordinator {
   }
 
   pauseNewTasks() {
+    this.pauseDepth += 1;
     this.acceptingTasks = false;
+    return this.pauseDepth;
   }
 
   resumeNewTasks() {
-    this.acceptingTasks = true;
+    this.pauseDepth = Math.max(0, this.pauseDepth - 1);
+    this.acceptingTasks = this.pauseDepth === 0;
+    return this.pauseDepth;
   }
 
   run(definition, operation) {

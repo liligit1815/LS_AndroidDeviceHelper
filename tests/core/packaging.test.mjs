@@ -124,6 +124,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     "eMMC 物理区域",
     "已检测到完整分区后缀，槽位选择已禁用",
     "逻辑槽位",
+    "不完整目录未能立即删除，将在下次启动时重试",
   ]) assert.ok(REQUIRED_RENDERER_MARKERS.includes(marker), marker);
   for (const marker of ["SCRCPY_FIRST_FRAME_TIMEOUT", "Texture:"]) {
     assert.ok(REQUIRED_DESKTOP_MARKERS.includes(marker), marker);
@@ -131,7 +132,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
   for (const marker of ["投屏基础控制", "结束当前设备投屏", "横竖屏切换", "进入全屏", "scrcpy:control", "this.sessions.set(target", "rotate-display", "toggle-fullscreen", "reconfigure(serial, action)", "--longpress", "KEYCODE_POWER", "drainScrcpyOutput(handle.process)", "mirrorTaskIds.get(serial)", "mirrorTaskIds.has(serial)", "任务名额保持占用"]) {
     assert.ok(REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["terminateAllCommands", "SIGKILL", "registry.shutdown", "waitForRuns", "pendingTasks", "任务清理流程尚未结束", "无法安全退出", "requestSingleInstanceLock", "second-instance", "revealExistingWindow"]) {
+  for (const marker of ["terminateAllCommands", "SIGKILL", "registry.shutdown", "waitForRuns", "pendingTasks", "任务清理流程尚未结束", "无法安全退出", "requestSingleInstanceLock", "second-instance", "revealExistingWindow", "type: \"tool-migration\"", "存在执行中任务，请等待全部任务结束后再迁移工具目录", "registry.coordinator.pauseNewTasks()", "工具目录设置回退失败", "this.pauseDepth = Math.max(0, this.pauseDepth - 1)"]) {
     assert.ok(REQUIRED_SHUTDOWN_MARKERS.includes(marker), marker);
   }
   for (const marker of ["MIGRATION_UNSAFE_SOURCE_LINK", "MIGRATION_UNSAFE_TARGET_LINK", "MIGRATION_FILE_CONFLICT", "realpath(initial.source)", "constants.COPYFILE_EXCL"]) {
@@ -140,7 +141,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
   for (const marker of ["createLogicalRawFlashPrograms", "lsadh-logical-flash-", "--flash-build", "sparse DONT_CARE chunk"]) {
     assert.ok(REQUIRED_QIL_LOGICAL_FLASH_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["verifyBackupPayloads", "BACKUP_VERIFY_FAILED", "backupVerifier", "requireUniqueBackupFilenames", "BACKUP_FILENAME_CONFLICT", "cleanupIncompleteBackups", "BACKUP_OWNERSHIP_MARKER", "markerFinalDirectory", "incomplete-backups.json", "requireNonOverlappingSuperBackupSelection", "BACKUP_SUPER_DUPLICATE_SELECTION"]) {
+  for (const marker of ["verifyBackupPayloads", "BACKUP_VERIFY_FAILED", "backupVerifier", "requireUniqueBackupFilenames", "BACKUP_FILENAME_CONFLICT", "cleanupIncompleteBackups", "BACKUP_OWNERSHIP_MARKER", "markerFinalDirectory", "incomplete-backups.json", "requireNonOverlappingSuperBackupSelection", "BACKUP_SUPER_DUPLICATE_SELECTION", "attachBackupCleanupResult"]) {
     assert.ok(REQUIRED_QIL_BACKUP_VERIFY_MARKERS.includes(marker), marker);
   }
   for (const marker of ["lsadh-qil-run-", "TMPDIR", "maxRetries: 3", "return parseQilDevices(`${result.stdout ?? \"\"}\\n${result.stderr ?? \"\"}`);", "model.firehoseMatch?.chipIds", "model.firehoseMatch?.edlChipIds", "edlChipId: discoveryFacts?.edlChipId ?? discoveryFacts?.chipId ?? null", "edl-chip-id+firehose-storage", "FIREHOSE_HARDWARE_RULE_MISSING"]) {
@@ -192,7 +193,7 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     assert.ok(result.mainProcessModuleEdges.some((edge) => edge.importer === "/desktop/core/risk-consent-policy.mjs" && edge.target === "/shared/first-run.js"), platformDirectory);
     assert.equal(result.desktopEntry, "/desktop/core/scrcpy-service.mjs");
     assert.deepEqual(result.scrcpyControlEntries, ["/desktop/core/scrcpy-service.mjs", "/desktop/ipc.mjs", "/desktop/preload.cjs"]);
-    assert.deepEqual(result.shutdownEntries, ["/desktop/core/command-runner.mjs", "/desktop/core/task-coordinator.mjs", "/desktop/core/service-registry.mjs", "/desktop/main.mjs"]);
+    assert.deepEqual(result.shutdownEntries, ["/desktop/core/command-runner.mjs", "/desktop/core/task-coordinator.mjs", "/desktop/core/service-registry.mjs", "/desktop/ipc.mjs", "/desktop/main.mjs"]);
     assert.equal(result.toolMigrationSafetyEntry, "/desktop/core/tool-migration-service.mjs");
     assert.deepEqual(result.toolMigrationSafetyMarkers, [...REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS]);
     assert.deepEqual(result.windowControlEntries, ["/desktop/main.mjs", "/desktop/ipc.mjs", "/desktop/preload.cjs", "/desktop/core/window-control.mjs"]);

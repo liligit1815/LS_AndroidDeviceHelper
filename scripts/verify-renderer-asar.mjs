@@ -43,6 +43,7 @@ export const REQUIRED_RENDERER_MARKERS = Object.freeze([
   "复制9008候选JSON",
   "candidate-only",
   "不会自动应用，也不会授予当前设备读写权限",
+  "不完整目录未能立即删除，将在下次启动时重试",
 ]);
 
 export const REQUIRED_TASK_ERROR_MARKERS = Object.freeze([
@@ -53,6 +54,7 @@ export const REQUIRED_TASK_ERROR_MARKERS = Object.freeze([
   "exitCode: error?.exitCode",
   "timedOut: Boolean(error?.timedOut)",
   "modelCode: error?.modelCode",
+  "backupCleanupStatus",
   "工具退出码：",
   "标准输出",
   "错误输出",
@@ -94,6 +96,11 @@ export const REQUIRED_SHUTDOWN_MARKERS = Object.freeze([
   "requestSingleInstanceLock",
   "second-instance",
   "revealExistingWindow",
+  "type: \"tool-migration\"",
+  "存在执行中任务，请等待全部任务结束后再迁移工具目录",
+  "registry.coordinator.pauseNewTasks()",
+  "工具目录设置回退失败",
+  "this.pauseDepth = Math.max(0, this.pauseDepth - 1)",
 ]);
 
 export const REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS = Object.freeze([
@@ -123,6 +130,7 @@ export const REQUIRED_QIL_BACKUP_VERIFY_MARKERS = Object.freeze([
   "incomplete-backups.json",
   "requireNonOverlappingSuperBackupSelection",
   "BACKUP_SUPER_DUPLICATE_SELECTION",
+  "attachBackupCleanupResult",
 ]);
 
 export const REQUIRED_QIL_RUNTIME_MARKERS = Object.freeze([
@@ -399,7 +407,7 @@ export async function verifyRendererAsar(asarPath, {
   });
   const missingScrcpyControls = scrcpyMultiSessionControlMarkers.filter((marker) => !bundles.some((bundle) => bundle.includes(Buffer.from(marker))) && !scrcpyControlEntries.some(({ content }) => content.includes(Buffer.from(marker))));
   if (missingScrcpyControls.length > 0) throw new Error(`应用包缺少多设备投屏与基础控制：${missingScrcpyControls.join("；")}`);
-  const shutdownEntries = ["desktop/core/command-runner.mjs", "desktop/core/task-coordinator.mjs", "desktop/core/service-registry.mjs", "desktop/main.mjs"].map((entry) => {
+  const shutdownEntries = ["desktop/core/command-runner.mjs", "desktop/core/task-coordinator.mjs", "desktop/core/service-registry.mjs", "desktop/ipc.mjs", "desktop/main.mjs"].map((entry) => {
     const archiveEntry = archiveEntries.find(({ normalizedEntry }) => normalizedEntry === `/${entry}`)?.archiveEntry;
     if (!archiveEntry) throw new Error(`应用包中未找到退出监管模块：${entry}`);
     return { entry, content: extractFile(archive, archiveEntry.replace(/^[\\/]/, "")) };
