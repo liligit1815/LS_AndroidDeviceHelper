@@ -1,42 +1,53 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resourceTest } from "../helpers/resource-test.mjs";
 import { defaultToolRoot, resolveToolPath } from "../../desktop/core/tool-resolver.mjs";
-import {
-  buildDebControl,
-  buildDesktopEntry,
-  LINUX_DEPENDENCIES,
-  LINUX_EXECUTABLE,
-  LINUX_INSTALL_ROOT,
-} from "../../scripts/package-linux-deb.mjs";
+import beforePack from "../../scripts/prepare-windows-drivers.mjs";
+import { Arch } from "builder-util";
 import { WINDOWS_REQUIRED_PATHS } from "../../scripts/verify-windows-release.mjs";
-import { inspectElfBuffer, UBUNTU_2204_ELF_BASELINE, verifyUbuntu2204Runtime } from "../../scripts/linux-elf-compat.mjs";
 import { verifyFixedRecoveryAssets, verifyProgrammerAssets } from "../../scripts/verify-fixed-assets.mjs";
 import { assertRegularZipEntry, resolveSafeZipEntry } from "../../scripts/safe-extract-zip.mjs";
-import { extractRelativeModuleSpecifiers, FORBIDDEN_PACKAGED_BUILD_DEPENDENCIES, REQUIRED_ADB_FILE_PUSH_MARKERS, REQUIRED_ADB_WIRELESS_MARKERS, REQUIRED_APK_LAUNCH_MARKERS, REQUIRED_APK_PREVIEW_MARKERS, REQUIRED_DESKTOP_MARKERS, REQUIRED_DISCOVERY_TIMEOUT_MARKERS, REQUIRED_EDL_ENTRY_GUARD_MARKERS, REQUIRED_FASTBOOT_FLASH_PREFLIGHT_MARKERS, REQUIRED_FASTBOOT_INFO_MARKERS, REQUIRED_FASTBOOT_RECONNECT_MARKERS, REQUIRED_FIXED_RECOVERY_ASSET_MARKERS, REQUIRED_QIL_BACKUP_VERIFY_MARKERS, REQUIRED_QIL_LOGICAL_FLASH_MARKERS, REQUIRED_QIL_PACKAGE_SESSION_MARKERS, REQUIRED_QIL_RUNTIME_MARKERS, REQUIRED_RENDERER_MARKERS, REQUIRED_RISK_GATE_MARKERS, REQUIRED_RUNTIME_DEPENDENCY_VERSIONS, REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS, REQUIRED_SHUTDOWN_MARKERS, REQUIRED_TASK_ERROR_MARKERS, REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS, REQUIRED_WINDOWS_DRIVER_INSTALL_MARKERS, REQUIRED_WINDOW_CONTROL_MARKERS, verifyRendererAsar } from "../../scripts/verify-renderer-asar.mjs";
+import { extractRelativeModuleSpecifiers, FORBIDDEN_PACKAGED_BUILD_DEPENDENCIES, REQUIRED_ADB_FILE_PUSH_MARKERS, REQUIRED_ADB_WIRELESS_MARKERS, REQUIRED_APK_LAUNCH_MARKERS, REQUIRED_APK_PREVIEW_MARKERS, REQUIRED_DESKTOP_MARKERS, REQUIRED_DISCOVERY_TIMEOUT_MARKERS, REQUIRED_EDL_ENTRY_GUARD_MARKERS, REQUIRED_FASTBOOT_FLASH_PREFLIGHT_MARKERS, REQUIRED_FASTBOOT_INFO_MARKERS, REQUIRED_FASTBOOT_RECONNECT_MARKERS, REQUIRED_FIXED_RECOVERY_ASSET_MARKERS, REQUIRED_QIL_BACKUP_VERIFY_MARKERS, REQUIRED_QIL_LOGICAL_FLASH_MARKERS, REQUIRED_QIL_PACKAGE_SESSION_MARKERS, REQUIRED_QIL_RUNTIME_MARKERS, REQUIRED_RENDERER_MARKERS, REQUIRED_RISK_GATE_MARKERS, REQUIRED_RUNTIME_DEPENDENCY_VERSIONS, REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS, REQUIRED_SHUTDOWN_MARKERS, REQUIRED_TASK_ERROR_MARKERS, REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS, REQUIRED_WINDOWS_DRIVER_INSTALL_MARKERS, REQUIRED_WINDOW_CONTROL_MARKERS, verifyArchivedFileIntegrity, verifyRendererAsar } from "../../scripts/verify-renderer-asar.mjs";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(testDirectory, "../..");
 
-test("desktop packaging targets Windows NSIS and Ubuntu deb on x64 only", async () => {
+test("retired platform code and tool resources are absent from the project", async () => {
+  for (const retired of [
+    "desktop/core/linux-terminal.mjs", "scripts/package-linux-deb.mjs",
+    "scripts/linux-elf-compat.mjs", "scripts/smoke-ubuntu-release.mjs",
+    "tool/linux-x64", "tool/drivers/linux", "tool/licenses/ubuntu22.04",
+    "third_party/qil-linux-x64-v1.2.4", "release/linux-unpacked",
+  ]) {
+    await assert.rejects(access(path.join(projectDirectory, retired)), { code: "ENOENT" }, retired);
+  }
+});
+
+test("unsupported packaging and tool targets fail before resource preparation", async () => {
+  for (const [electronPlatformName, arch] of [["linux", Arch.x64], ["darwin", Arch.x64], ["win32", Arch.arm64], ["win32", Arch.ia32]]) {
+    await assert.rejects(beforePack({ electronPlatformName, arch }), /仅支持打包 Windows 11 x64/);
+  }
+  assert.throws(() => resolveToolPath("qil", { platform: "linux", arch: "x64" }), /仅支持 Windows 11 x64/);
+  assert.throws(() => resolveToolPath("adb", { platform: "win32", arch: "arm64" }), /仅支持 Windows 11 x64/);
+});
+
+test("desktop packaging targets Windows NSIS on x64 only", async () => {
   const packageJson = JSON.parse(await readFile(path.join(projectDirectory, "package.json"), "utf8"));
   assert.equal(packageJson.build.productName, "AndroidDrviceHelper");
   assert.equal(packageJson.build.win.icon, "public/assets/ls-logo.png");
   assert.equal(packageJson.build.win.target[0].target, "nsis");
   assert.deepEqual(packageJson.build.win.target[0].arch, ["x64"]);
-  assert.equal(packageJson.build.linux.target[0].target, "deb");
-  assert.deepEqual(packageJson.build.linux.target[0].arch, ["x64"]);
-  assert.equal(packageJson.build.linux.executableName, "androiddrvicehelper");
   assert.equal(packageJson.build.nsis.include, "build/installer.nsh");
   assert.match(packageJson.scripts["dist:win"], /--win nsis --x64/);
   assert.match(packageJson.scripts["dist:win"], /verify:win-package/);
-  assert.match(packageJson.scripts["dist:linux"], /--linux dir --x64/);
-  assert.match(packageJson.scripts["dist:linux"], /package:linux-deb/);
   assert.ok(packageJson.build.files.includes("shared/**/*"));
+  assert.equal(packageJson.build.linux, undefined);
+  assert.equal(packageJson.build.deb, undefined);
+  assert.equal(Object.keys(packageJson.scripts).some(key => /linux|ubuntu/.test(key)), false);
 });
 
 test("production dependency boundary pins patched parsers and excludes build tooling", async () => {
@@ -81,13 +92,12 @@ test("Windows release verifier covers tools, recovery, Programmer and licenses",
     "tool/programmers/NX809J/devprg/prog_firehose_ddr.elf",
     "tool/recovery/misc_wipedata.img",
     "tool/win32-x64/qil/LICENSE.txt",
-    "tool/licenses/ubuntu22.04/libxml2/copyright",
   ]) assert.ok(WINDOWS_REQUIRED_PATHS.includes(required), required);
 });
 
-test("both unpacked releases contain all 35 verified Programmer artifacts and the fixed Recovery asset", async () => {
+resourceTest("Windows unpacked release contains all 35 verified Programmer artifacts and the fixed Recovery asset", { resources: [path.join(projectDirectory, "release/win-unpacked")] }, async () => {
   const candidates = path.join(projectDirectory, "desktop/config/programmer-candidates.json");
-  for (const platformDirectory of ["win-unpacked", "linux-unpacked"]) {
+  for (const platformDirectory of ["win-unpacked"]) {
     const applicationRoot = path.join(projectDirectory, "release", platformDirectory);
     const programmers = await verifyProgrammerAssets(applicationRoot, candidates);
     assert.equal(programmers.modelCount, 35, platformDirectory);
@@ -98,44 +108,11 @@ test("both unpacked releases contain all 35 verified Programmer artifacts and th
 });
 
 test("release verification proves packaged renderer gates and scrcpy first-frame handling", async () => {
-  for (const marker of [
-    "连接设备前，请先完成使用引导",
-    "ls-android-devicehelper.onboarding",
-    "我已明确该工具的风险，仍执意使用本工具",
-    "投屏首帧已显示",
-    "SHA-256 自动复核完成",
-    "清除全部",
-    "任务结果缺少唯一标识",
-    "任务类型未记录",
-    "关闭到系统托盘",
-    "已重新连接并保持选中",
-    "lsadh:device-discovery-partial",
-    "当前工具目录不可写",
-    "仅已授权且在线的 ADB 设备可执行模式切换",
-    "仅已授权且在线的 ADB 设备可进入 9008",
-    "固定目标设备",
-    "安装目标设备已断开或失去授权",
-    "原目标设备已断开或失去授权",
-    "设备端刚出现同名文件，请重新选择处理方式",
-    "正在提交…",
-    "本次 9008 任务已结束，禁止继续读写；请手动长按电源键重启设备",
-    "已清理",
-    "上次中断的不完整 9008 备份目录",
-    "9008 备份恢复检查已阻断",
-    "为保护现有文件，9008 读写入口保持禁用",
-    "eMMC 物理区域",
-    "已检测到完整分区后缀，槽位选择已禁用",
-    "逻辑槽位",
-    "不完整目录未能立即删除，将在下次启动时重试",
-    "Programmer 被目标设备拒绝",
-    "Programmer 不兼容或无效，本次任务已结束",
-    "任务通知结果不能为空",
-    "任务结果清理标识不能为空",
-  ]) assert.ok(REQUIRED_RENDERER_MARKERS.includes(marker), marker);
+  for (const marker of ["欢迎使用 AndroidDrviceHelper", "ls-android-devicehelper.onboarding", "我已明确该工具的风险，仍执意使用本工具", "文件管理", "软件管理", "安装 APK", "无线调试", "投屏参数", "硬件校验", "模块管理", "Payload", "迁移工具目录", "处理 ADB 离线", "原目标设备已离线或模式变化，请重新检查", "目标设备：", "当前模式不支持", "最后更新", "正在取消并清理临时文件", "不完整备份清理", "已检测到完整分区后缀，槽位选择已禁用", "OPLUS Driver 3.2.1"]) assert.ok(REQUIRED_RENDERER_MARKERS.includes(marker), marker);
   for (const marker of ["SCRCPY_FIRST_FRAME_TIMEOUT", "Texture:"]) {
     assert.ok(REQUIRED_DESKTOP_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["投屏基础控制", "结束当前设备投屏", "横竖屏切换", "进入全屏", "scrcpy:control", "this.sessions.set(target", "rotate-display", "toggle-fullscreen", "reconfigure(serial, action)", "--longpress", "KEYCODE_POWER", "drainScrcpyOutput(handle.process)", "mirrorTaskIds.get(serial)", "mirrorTaskIds.has(serial)", "任务名额保持占用"]) {
+  for (const marker of ["会话控制", "停止", "旋转", "全屏", "scrcpy:control", "this.sessions.set(target", "rotate-display", "toggle-fullscreen", "reconfigure(serial, action)", "--longpress", "KEYCODE_POWER", "drainScrcpyOutput(handle.process)", "mirrorTaskIds.get(serial)", "mirrorTaskIds.has(serial)", "任务名额保持占用"]) {
     assert.ok(REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS.includes(marker), marker);
   }
   for (const marker of ["terminateAllCommands", "SIGKILL", "registry.shutdown", "waitForRuns", "pendingTasks", "任务清理流程尚未结束", "无法安全退出", "requestSingleInstanceLock", "second-instance", "revealExistingWindow", "type: \"tool-migration\"", "存在执行中任务，请等待全部任务结束后再迁移工具目录", "registry.coordinator.pauseNewTasks()", "工具目录设置回退失败", "this.pauseDepth = Math.max(0, this.pauseDepth - 1)", "closeAllDesktopNotifications", "closeAllNotifications(desktopNotifications)", "removeAllListeners?.(\"click\")", "showTrackedNotification", "通知实例不可显示"]) {
@@ -186,14 +163,17 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
   for (const marker of ['requireBoundedTimeout(options.timeoutMs, 30_000, "ADB 设备发现")', 'requireBoundedTimeout(options.timeoutMs, 30_000, "Fastboot 设备发现")', 'requireBoundedTimeout(options.timeoutMs, 60_000, "9008 设备发现")', 'list: (options = {}) => invoke("fastboot:list", options)', 'list: (options = {}) => invoke("edl:list", options)', "listDevices(payload)"]) {
     assert.ok(REQUIRED_DISCOVERY_TIMEOUT_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["FASTBOOT_PARTITION_NOT_FOUND", "partition-size:", "FASTBOOT_FLASH_CONFIRMATION_REQUIRED", "requireFastbootCommandSuccess", "FASTBOOT_COMMAND_FAILED", "Fastboot 未返回成功结果", "fastboot:inspect-flash", "确认高风险 Fastboot 刷写"]) {
+  for (const marker of ["FASTBOOT_PARTITION_NOT_FOUND", "partition-size:", "FASTBOOT_FLASH_CONFIRMATION_REQUIRED", "requireFastbootCommandSuccess", "FASTBOOT_COMMAND_FAILED", "Fastboot 未返回成功结果", "fastboot:inspect-flash", "确认刷写分区"]) {
     assert.ok(REQUIRED_FASTBOOT_FLASH_PREFLIGHT_MARKERS.includes(marker), marker);
   }
-  for (const marker of ["Expand-Archive -LiteralPath", "android_winusb.inf", "-Verb RunAs", "pnputil.exe", "system:install-google-usb-driver", "installDriverPackage", "LSADH_DRIVER_PACKAGE", "msiexec.exe", "LSADH_REBOOT_REQUIRED=1", "openedArchive", "驱动安装仍在进行，无法退出，请等待任务结束", "system:usb-driver-diagnostics", "Get-CimInstance Win32_PnPEntity -Filter", "vendorDriverRequiredCount", "当前无驱动", "DEVPKEY_Device_LocationPaths", "enrichTopologies", "windows-pnp-location", "withWindowsUsbTopologies"]) {
+  for (const marker of ["OPLUS-Driver-3.2.1.exe", "installOplusDriver", "-Verb RunAs", "installDriverPackage", "LSADH_DRIVER_PACKAGE", "msiexec.exe", "LSADH_REBOOT_REQUIRED=1", "openedArchive", "驱动安装仍在进行，无法退出，请等待任务结束", "system:usb-driver-diagnostics", "Get-CimInstance Win32_PnPEntity -Filter", "vendorDriverRequiredCount", "需要检查", "DEVPKEY_Device_LocationPaths", "enrichTopologies", "windows-pnp-location", "withWindowsUsbTopologies"]) {
     assert.ok(REQUIRED_WINDOWS_DRIVER_INSTALL_MARKERS.includes(marker), marker);
   }
 
-  for (const platformDirectory of ["win-unpacked", "linux-unpacked"]) {
+});
+
+resourceTest("built Windows archive satisfies renderer and desktop runtime gates", { resources: [path.join(projectDirectory, "release/win-unpacked/resources/app.asar")] }, async () => {
+  for (const platformDirectory of ["win-unpacked"]) {
     const result = await verifyRendererAsar(path.join(projectDirectory, "release", platformDirectory, "resources", "app.asar"));
     assert.ok(result.rendererEntries.length > 0, platformDirectory);
     assert.deepEqual(result.taskErrorMarkers, [...REQUIRED_TASK_ERROR_MARKERS]);
@@ -202,7 +182,6 @@ test("release verification proves packaged renderer gates and scrcpy first-frame
     assert.ok(result.mainProcessModuleEdges.some((edge) => edge.importer === "/desktop/core/risk-consent-policy.mjs" && edge.target === "/shared/first-run.js"), platformDirectory);
     assert.ok(result.mainProcessModuleEdges.some((edge) => edge.importer === "/desktop/ipc.mjs" && edge.target === "/desktop/core/notification-lifecycle.mjs"), platformDirectory);
     assert.equal(result.desktopEntry, "/desktop/core/scrcpy-service.mjs");
-    assert.deepEqual(result.ubuntuTerminalEntries, ["/desktop/ipc.mjs", "/desktop/core/linux-terminal.mjs"]);
     assert.deepEqual(result.scrcpyControlEntries, ["/desktop/core/scrcpy-service.mjs", "/desktop/ipc.mjs", "/desktop/preload.cjs"]);
     assert.deepEqual(result.shutdownEntries, ["/desktop/core/command-runner.mjs", "/desktop/core/task-coordinator.mjs", "/desktop/core/service-registry.mjs", "/desktop/core/notification-lifecycle.mjs", "/desktop/ipc.mjs", "/desktop/main.mjs"]);
     assert.equal(result.toolMigrationSafetyEntry, "/desktop/core/tool-migration-service.mjs");
@@ -245,29 +224,12 @@ test("packaged tool root is beside the executable and platform resources are cop
   const packageJson = JSON.parse(await readFile(path.join(projectDirectory, "package.json"), "utf8"));
   const root = defaultToolRoot({ isPackaged: true, execPath: "/opt/AndroidDrviceHelper/androiddrvicehelper" });
   assert.equal(root, path.normalize("/opt/AndroidDrviceHelper/tool"));
-  assert.equal(resolveToolPath("qil", { platform: "linux", arch: "x64", toolRoot: root }), path.normalize("/opt/AndroidDrviceHelper/tool/linux-x64/qil/qil"));
+  assert.equal(resolveToolPath("qil", { platform: "win32", arch: "x64", toolRoot: root }), path.resolve(root, "win32-x64/qil/qil.exe"));
   assert.equal(resolveToolPath("adb", { platform: "win32", arch: "x64", toolRoot: "C:\\AndroidDrviceHelper\\tool" }), path.resolve("C:\\AndroidDrviceHelper\\tool", "win32-x64/platform-tools/adb.exe"));
   assert.ok(packageJson.build.extraFiles.some((entry) => entry.to === "tool/programmers"));
   assert.ok(packageJson.build.extraFiles.some((entry) => entry.to === "tool/recovery"));
-  assert.ok(packageJson.build.extraFiles.some((entry) => entry.to === "tool/licenses"));
+  assert.equal(packageJson.build.extraFiles.some((entry) => entry.to === "tool/licenses"), false);
   assert.ok(packageJson.build.win.extraFiles.some((entry) => entry.to === "tool/win32-x64"));
-  assert.ok(packageJson.build.linux.extraFiles.some((entry) => entry.to === "tool/linux-x64"));
-});
-
-test("custom Ubuntu package metadata stays truthful without inventing a homepage", () => {
-  const control = buildDebControl({ version: "1.0.0", installedSizeKiB: 123456 });
-  assert.match(control, /^Package: androiddrvicehelper$/m);
-  assert.match(control, /^Architecture: amd64$/m);
-  assert.match(control, /^Installed-Size: 123456$/m);
-  assert.match(control, new RegExp(`^Depends: ${LINUX_DEPENDENCIES.map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(", ")}$`, "m"));
-  assert.doesNotMatch(control, /^Homepage:/m);
-  assert.equal(LINUX_INSTALL_ROOT, "/opt/AndroidDrviceHelper");
-  assert.equal(LINUX_EXECUTABLE, "/usr/bin/androiddrvicehelper");
-
-  const desktop = buildDesktopEntry();
-  assert.match(desktop, /^Name=AndroidDrviceHelper$/m);
-  assert.match(desktop, /^Exec=\/usr\/bin\/androiddrvicehelper %U$/m);
-  assert.match(desktop, /^Icon=androiddrvicehelper$/m);
 });
 
 test("QIL v1.2.4 redistribution files are pinned to the official tag", async () => {
@@ -283,68 +245,11 @@ test("QIL v1.2.4 redistribution files are pinned to the official tag", async () 
   }
 });
 
-test("Ubuntu runtime license bundle contains portable files instead of temporary symlinks", async () => {
-  const licenseRoot = path.join(projectDirectory, "tool", "licenses", "ubuntu22.04");
-  for (const component of ["libxml2", "libicu70", "libudev1"]) {
-    const copyright = await readFile(path.join(licenseRoot, component, "copyright"), "utf8");
-    assert.ok(copyright.length > 100, `${component}/copyright`);
-  }
-  const pending = [licenseRoot];
-  while (pending.length > 0) {
-    const directory = pending.pop();
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      assert.equal(entry.isSymbolicLink(), false, path.join(directory, entry.name));
-      if (entry.isDirectory()) pending.push(path.join(directory, entry.name));
-    }
-  }
-});
-
-test("Ubuntu 22.04 ELF inspection reads x86_64 ABI metadata", () => {
-  const compatible = Buffer.alloc(256);
-  Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]).copy(compatible);
-  compatible.writeUInt16LE(62, 18);
-  compatible.write("GLIBC_2.34\0GLIBCXX_3.4.30\0CXXABI_1.3.9\0", 64, "latin1");
-  const inspection = inspectElfBuffer(compatible, "qil");
-  assert.equal(inspection.elfClass, 2);
-  assert.equal(inspection.byteOrder, 1);
-  assert.equal(inspection.machine, 62);
-  assert.deepEqual(inspection.maximums, { glibc: "2.34", glibcxx: "3.4.30", cxxabi: "1.3.9" });
-  assert.deepEqual(UBUNTU_2204_ELF_BASELINE, { glibc: "2.35", glibcxx: "3.4.30", cxxabi: "1.3.13" });
-});
-
-test("Ubuntu 22.04 ELF gate rejects a host binary requiring GLIBC 2.38", async () => {
-  const runtimeRoot = await mkdtemp(path.join(os.tmpdir(), "lsadh-elf-incompatible-"));
-  const incompatible = Buffer.alloc(128);
-  Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]).copy(incompatible);
-  incompatible.writeUInt16LE(62, 18);
-  incompatible.write("GLIBC_2.38\0", 64, "latin1");
-  try {
-    await writeFile(path.join(runtimeRoot, "qil"), incompatible);
-    await assert.rejects(verifyUbuntu2204Runtime(runtimeRoot), /GLIBC_2\.38.*Ubuntu 22\.04.*GLIBC_2\.35/);
-  } finally {
-    await rm(runtimeRoot, { recursive: true, force: true });
-  }
-});
-
-test("bundled QIL is built from the pinned Qualcomm commit on Ubuntu 22.04", async () => {
-  const buildRoot = path.join(projectDirectory, "third_party", "qil-linux-x64-v1.2.4");
-  const build = JSON.parse(await readFile(path.join(buildRoot, "BUILD.json"), "utf8"));
-  assert.equal(build.repository, "https://github.com/qualcomm/qcom-image-loader");
-  assert.equal(build.commit, "319ded696d0fc934a5eebfcbf40659e4b5ed062d");
-  assert.equal(build.buildEnvironment.distribution, "Ubuntu 22.04");
-  assert.equal(build.buildEnvironment.architecture, "x86_64");
-  const artifact = await readFile(path.join(buildRoot, build.artifact.path));
-  assert.equal(createHash("sha256").update(artifact).digest("hex"), build.artifact.sha256);
-  const inspection = inspectElfBuffer(artifact, "qil");
-  assert.equal(inspection.machine, 62);
-  assert.deepEqual(inspection.maximums, build.artifact.maximumRequiredVersions);
-  const preparedBuild = JSON.parse(await readFile(path.join(projectDirectory, "tool", "linux-x64", "qil", "BUILD.json"), "utf8"));
-  assert.equal(preparedBuild.artifact.sha256, build.artifact.sha256);
-});
-
-test("current Linux tool tree stays within the Ubuntu 22.04 ABI baseline", async () => {
-  const result = await verifyUbuntu2204Runtime(path.join(projectDirectory, "tool", "linux-x64"));
-  assert.ok(result.elfCount >= 5);
-  assert.equal(result.maximums.glibc, "2.35");
-  assert.equal(result.maximums.glibcxx, "3.4.30");
+test("archive integrity rejects shifted or same-length corrupted application files", () => {
+  const original = Buffer.from("export const version = '1.0.4';\n");
+  const entry = { size: original.length, integrity: { algorithm: "SHA256", hash: createHash("sha256").update(original).digest("hex") } };
+  assert.doesNotThrow(() => verifyArchivedFileIntegrity(original, entry, "module.mjs"));
+  const shifted = Buffer.concat([original.subarray(1), Buffer.from("x")]);
+  assert.throws(() => verifyArchivedFileIntegrity(shifted, entry, "module.mjs"), /完整性校验失败/);
+  assert.throws(() => verifyArchivedFileIntegrity(original.subarray(1), entry, "module.mjs"), /完整性校验失败/);
 });

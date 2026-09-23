@@ -1,0 +1,6 @@
+* text=auto
+
+# These inputs have recorded byte-level SHA-256 values. Preserve their bytes
+# across Git checkouts, including Windows machines with core.autocrlf enabled.
+third_party/** -text
+patches/qil/** -text

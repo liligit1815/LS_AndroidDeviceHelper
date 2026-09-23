@@ -1,44 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { WindowsDriverService, driverPackagePowerShellCommand, googleUsbDriverPowerShellCommand } from "../../desktop/core/windows-driver-service.mjs";
+import { WindowsDriverService, driverPackagePowerShellCommand } from "../../desktop/core/windows-driver-service.mjs";
 
-test("Google USB Driver uses a separate elevated pnputil process and cleans its staging directory", async () => {
-  const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "adh-driver-test-"));
-  const archivePath = path.join(temporaryRoot, "google driver.zip");
-  await writeFile(archivePath, "zip-placeholder");
-  let invocation = null;
-  const service = new WindowsDriverService({
-    platform: "win32",
-    temporaryRoot,
-    runner: async (executable, args, options) => {
-      invocation = { executable, args, options };
-      return { stdout: "driver installed", stderr: "", exitCode: 0 };
-    },
-  });
+test("OPLUS settings entry uses the same verified wrapper and propagates failures and reboot", async () => {
+  const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "adh-oplus-driver-test-"));
   try {
-    const result = await service.installGoogleUsbDriver(archivePath);
-    assert.equal(result.installed, true);
-    assert.equal(invocation.executable, "powershell.exe");
-    assert.ok(invocation.args.includes("-EncodedCommand"));
-    assert.equal(invocation.options.env.LSADH_GOOGLE_DRIVER_ARCHIVE, archivePath);
-    await assert.rejects(access(invocation.options.env.LSADH_GOOGLE_DRIVER_DEST));
-
-    const script = Buffer.from(googleUsbDriverPowerShellCommand(), "base64").toString("utf16le");
-    assert.match(script, /Expand-Archive -LiteralPath/);
-    assert.match(script, /android_winusb\.inf/);
-    assert.match(script, /Start-Process[\s\S]*-Verb RunAs -Wait -PassThru/);
-    assert.match(script, /pnputil\.exe/);
+    await mkdir(path.join(temporaryRoot, "automatic"));
+    const wrapper = path.join(temporaryRoot, "automatic/install-drivers.ps1");
+    await writeFile(wrapper, "# test only");
+    for (const code of [0, 3010, 1, 1223]) {
+      const service = new WindowsDriverService({ platform: "win32", runner: async (_exe, args) => {
+        assert.ok(args.includes(wrapper));
+        if (code) throw Object.assign(new Error("mock failure"), { exitCode: code });
+        return { exitCode: 0, stdout: "", stderr: "" };
+      } });
+      if (code === 0 || code === 3010) assert.equal((await service.installOplusDriver(temporaryRoot)).rebootRequired, code === 3010);
+      else await assert.rejects(() => service.installOplusDriver(temporaryRoot), /mock failure/);
+    }
+    await assert.rejects(() => new WindowsDriverService({ platform: "linux" }).installOplusDriver(temporaryRoot), /仅支持 Windows 11/);
   } finally {
+    assert.equal(path.dirname(temporaryRoot), path.resolve(os.tmpdir()));
+    assert.ok(path.basename(temporaryRoot).startsWith("adh-oplus-driver-test-"));
     await rm(temporaryRoot, { recursive: true, force: true });
   }
-});
-
-test("Google USB Driver automatic installation fails closed outside Windows", async () => {
-  const service = new WindowsDriverService({ platform: "linux" });
-  await assert.rejects(service.installGoogleUsbDriver("driver.zip"), /仅支持 Windows 11/);
 });
 
 test("EXE and MSI driver packages use a separate elevated installer and remain supervised until exit", async () => {

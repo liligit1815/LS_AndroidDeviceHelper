@@ -1,0 +1,110 @@
+{
+  "localVersion": "1.2.4-lsadh.3",
+  "upstream": {
+    "repository": "https://github.com/qualcomm/qcom-image-loader",
+    "commit": "319ded696d0fc934a5eebfcbf40659e4b5ed062d",
+    "version": "1.2.4",
+    "archiveUrl": "https://codeload.github.com/qualcomm/qcom-image-loader/zip/319ded696d0fc934a5eebfcbf40659e4b5ed062d",
+    "archiveSha256": "df5eaea411475525486eda3fc05bf9bed122d7a1889658f8370b0f1303d55b2a"
+  },
+  "patches": [
+    {
+      "path": "0001-firehose-oem-zte.patch",
+      "sha256": "4595c50a09fc27803994c7ee0418a604621367f6a6708886355c856cc8247bed"
+    },
+    {
+      "path": "0002-windows-build.patch",
+      "sha256": "4456baecea756b0e5315682e29f9cf0543caa51d846741003222dc181f925a72"
+    },
+    {
+      "path": "0003-zte-storage-response.patch",
+      "sha256": "73b56e111f6b807103acf3958852e379e2b25dfdc4b000a82f8feedc4d66ffb2"
+    },
+    {
+      "path": "0004-zte-lun-geometry.patch",
+      "sha256": "da08379938c60307dd0dff81a68b74facf7c2e0008bb79be65f4587e52649633"
+    }
+  ],
+  "files": [
+    {
+      "path": "CMakeLists.txt",
+      "upstreamSha256": "b8d9824c89b9f8b0075240186d1fc90ea2e4a26c717044317de95b3ee8b73d06",
+      "patchedSha256": "aff0a913fbcc917fa4f3a54b5a0b436411e5fa23ba93789f8049c36f0e6b745e"
+    },
+    {
+      "path": "src/SoftwareDownload.cpp",
+      "upstreamSha256": "b26a70575eb1e361773027374b36b309805e68cc100ec111f3c6f432f40663fc",
+      "patchedSha256": "5c71f52f518cac75f9cd5c0fefe6b18b416f24ee1f0c3fac1919009774e0e6dd"
+    },
+    {
+      "path": "src/cli/CliArgumentDefinitions.cpp",
+      "upstreamSha256": "27faf7a2e0e3475410ecd31f742e4b9da734aec4c18d2d2c1e0a5ee243703276",
+      "patchedSha256": "7d53d3c8e4622964bd65d6440b1fb9a5f072f66253e82750f8c71d7cae47f644"
+    },
+    {
+      "path": "src/cli/CliCommands.cpp",
+      "upstreamSha256": "419e84ca17734acdfbfa2f06bd51e6465150cfd364b267e723b95075ec87ee25",
+      "patchedSha256": "90b5e0be88f3735a2c26f294900cbab4179ae9788228e4968d3c7b466f6d2617"
+    },
+    {
+      "path": "src/cli/CliParser.cpp",
+      "upstreamSha256": "5028b7c5922ade8db744877f151588153eee1f6a2b500b32a5c1c059a297e2fa",
+      "patchedSha256": "1709ec36b96180fed94b828022b4bff4c12e43a88c7122f76ecea59976b175ce"
+    },
+    {
+      "path": "src/exports/ImageManagementDefinitions.h",
+      "upstreamSha256": "c710ff3a5dbac02f7cf5f6f0ecc63133364d2ad6c42486ae9a840f612c5c53d3",
+      "patchedSha256": "a214d4907e598fb8d25f388566da4d693468c2c6d8ef327aeafe7f7be227114d"
+    },
+    {
+      "path": "src/exports/SoftwareDownload.h",
+      "upstreamSha256": "c567a822a7f3cc58f52876b9492483e03647a84d9feb41ad9a6d17281dd793aa",
+      "patchedSha256": "78ffcdf8b1e8b5828e58e6138a02302125059c92c3614c8916a4960421da67a2"
+    },
+    {
+      "path": "src/function/ImageTransfer.cpp",
+      "upstreamSha256": "9c5124a68f381f7038dd42f15227d249d7822bed9f12928cd0467818288a4b59",
+      "patchedSha256": "4cbe71767886f13993df47a697398d930ce3452d048832de20b660da3a2fa32f"
+    },
+    {
+      "path": "src/function/ImageTransfer.h",
+      "upstreamSha256": "40891fc27460112cd5622ba642412e3e09435cd969f81aa0cf04f377a0f3cbeb",
+      "patchedSha256": "778b92502fdef53bb51f67c2c20b44a8c0538079feb3951603dc977b49d10260"
+    },
+    {
+      "path": "src/protocol/firehose-loader/FirehoseLoader.cpp",
+      "upstreamSha256": "2a8bd707e95535ba61d02c9716dc40d75d5ac7edf7ff9b704b316143a2d66687",
+      "patchedSha256": "46f0430150a2404aa1f255c60d148dc510becbaffb87da350c644bb1bb0dc8f2"
+    },
+    {
+      "path": "src/protocol/firehose-loader/FirehoseLoader.h",
+      "upstreamSha256": "dc73fd13fd15a3d47e0ba7555bee6dec8452a98390fff68860b5d3218108b6eb",
+      "patchedSha256": "27972a117999b1c4d75c77bd5acef9bb33c8efa69bdc27950ac4423009162da9"
+    },
+    {
+      "path": "src/service/ImageManagementServiceHandler.cpp",
+      "upstreamSha256": "5ff0a9d9f72bc9a706fc5ac2015bb6ff9a90915dab1f45bc6fb72ceb29bbce96",
+      "patchedSha256": "9ffe9f6c161292ac48802b81d85cee8a5f80b6a0dc68e65d414c943cd9047aae"
+    },
+    {
+      "path": "src/service/ImageManagementServiceHandler.h",
+      "upstreamSha256": "4cc68eb49707d1f5ad51aa28e6a04bd16f7233535ac70b4365d52b490984f152",
+      "patchedSha256": "efd064a32532fdf7fe5cdaa47d9c90f54c10affe586e62c48e8e6b15de17f995"
+    },
+    {
+      "path": "src/service/ImageManagementServiceTypes.cpp",
+      "upstreamSha256": "e5a8a274a7f854067ca5c2335cff412dce981bf7db2fa9795ba64a457d8d3b3e",
+      "patchedSha256": "d321fe42e155fb5b5f053d10ec1e561d2ba475993bb3aa21ac3e6f44c5814dbd"
+    },
+    {
+      "path": "src/service/UtilityServiceHandler.cpp",
+      "upstreamSha256": "f74ce5852c698de3450478210c2467fe2e01f6f74231ccf973c1bd749fd2ee89",
+      "patchedSha256": "c6af43a59f5b278c63934aca6341b4bef7645c570d1922653c4fc8172021b27a"
+    },
+    {
+      "path": "src/util/FlashInfoQuery.h",
+      "upstreamSha256": null,
+      "patchedSha256": "ad53fb790841a769703b30e14a14cefaab54c0a67ed51066af22bce262f24af8"
+    }
+  ]
+}

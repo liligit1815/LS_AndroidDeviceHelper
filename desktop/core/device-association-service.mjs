@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 export const MODE_TRANSITION_WINDOWS = Object.freeze({
+  adb: 60_000,
   fastboot: 30_000,
   fastbootd: 30_000,
   edl: 60_000,

@@ -1,0 +1,26 @@
+{
+  "component": "Qualcomm Image Loader",
+  "version": "1.2.4",
+  "repository": "https://github.com/qualcomm/qcom-image-loader",
+  "tag": "v1.2.4",
+  "commit": "319ded696d0fc934a5eebfcbf40659e4b5ed062d",
+  "normalization": "Text files are stored with a final LF; sourceSha256 records the exact v1.2.4 blob and vendoredSha256 records the packaged file.",
+  "files": {
+    "LICENSE.txt": {
+      "sourceSha256": "a985895d4b68c0ea694c287516d6b2171e3feae63706f354678261f542534789",
+      "vendoredSha256": "b245102a9fadf0c8dbcdc968808ab98650b9129bbd7e3d33d06582eebb526b68"
+    },
+    "LICENSES/libusb-1.0-LGPL-2.1.txt": {
+      "sourceSha256": "5df07007198989c622f5d41de8d703e7bef3d0e79d62e24332ee739a452af62a",
+      "vendoredSha256": "5df07007198989c622f5d41de8d703e7bef3d0e79d62e24332ee739a452af62a"
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "sourceSha256": "fd7d0fd34dbc39d578e5ec938089acf9b4662957c4cbf868c1aee66943723e52",
+      "vendoredSha256": "0c957a8a23f7e1e4f537f65ab2d045556bd45a5f5cc8fcd408ae0c75a42fbad8"
+    },
+    "doc/LGPL-COMPLIANCE.md": {
+      "sourceSha256": "6115a9328e23e08285de9d8beb9e78b103c416112463d9bc65f2d751f8eac4ac",
+      "vendoredSha256": "9b2a960c91aae365db80e0c5973a5de014ef9b5a31813fe95fa44ee417fbd11b"
+    }
+  }
+}

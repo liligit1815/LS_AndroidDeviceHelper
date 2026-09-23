@@ -1,3 +1,5 @@
+import { useSyntheticProgrammers } from "../helpers/programmer-fixture.mjs";
+import { resourceTest } from "../helpers/resource-test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -17,8 +19,8 @@ import {
   findSupportedModel,
   inspectQfilPackage,
   inspectAndroidImage,
-  isWslRuntime,
   isProgrammerRejectedByTarget,
+  isVendorToolRejectedByTarget,
   loadSupportedModels,
   mapLogicalSuperPartitions,
   markBackupReady,
@@ -26,6 +28,7 @@ import {
   normalizeQilMemoryType,
   parseGpt,
   parseQilDevices,
+  readQilFailureLogs,
   QilService,
   registerIncompleteBackup,
   requireNonOverlappingSuperBackupSelection,
@@ -33,10 +36,10 @@ import {
   verifyEdlDiscoveryIdentity,
   verifyFirehoseFacts,
   verifyBackupPayloads,
-  withQilHostCompatibility,
 } from "../../desktop/core/qil-service.mjs";
 import { TaskCoordinator } from "../../desktop/core/task-coordinator.mjs";
 import { RISK_TEXT } from "../../shared/first-run.js";
+import { recoveryFixture } from "../helpers/recovery-fixture.mjs";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const catalogPath = path.resolve(testDirectory, "../../desktop/config/supported-models.json");
@@ -47,15 +50,6 @@ test("QIL memory types use the uppercase values required by the CLI", () => {
   assert.throws(() => normalizeQilMemoryType("unknown"), (error) => error.code === "QIL_MEMORY_TYPE_UNSUPPORTED");
 });
 
-test("QIL host compatibility adds the required ZLP override only for WSL device commands", () => {
-  assert.equal(isWslRuntime({ platform: "linux", release: "6.18.0-microsoft-standard-WSL2", distroName: "" }), true);
-  assert.equal(isWslRuntime({ platform: "linux", release: "6.8.0-generic", distroName: "" }), false);
-  assert.deepEqual(withQilHostCompatibility(["--flash-build", "--device=edl-1"], { wsl: true }), ["--flash-build", "--device=edl-1", "--zlp-aware-host=false"]);
-  assert.deepEqual(withQilHostCompatibility(["--devices"], { wsl: true }), ["--devices"]);
-  assert.deepEqual(withQilHostCompatibility(["--send-image", "--zlp-aware-host=false"], { wsl: true }), ["--send-image", "--zlp-aware-host=false"]);
-  assert.deepEqual(withQilHostCompatibility(["--send-image"], { wsl: false }), ["--send-image"]);
-});
-
 test("QIL recognizes only the target-originated Sahara reset as a rejected Programmer", () => {
   assert.equal(isProgrammerRejectedByTarget({
     stderr: "Specified device programmer file: 'prog_firehose_ddr.elf' is invalid. A Sahara reset signal was received from the target device, indicating a failure during the programming process.",
@@ -63,6 +57,23 @@ test("QIL recognizes only the target-originated Sahara reset as a rejected Progr
   assert.equal(isProgrammerRejectedByTarget({ message: "Device has entered an invalid EDL state due to the download of incorrect images" }), true);
   assert.equal(isProgrammerRejectedByTarget({ stderr: "Timed out waiting for Firehose response" }), false);
   assert.equal(isProgrammerRejectedByTarget({ stderr: "Programmer file was not found" }), false);
+});
+
+test("QIL recognizes the explicit ZTE tool rejection in every diagnostic field without matching unrelated ZTE text", () => {
+  for (const field of ["message", "stdout", "stderr", "output"]) {
+    assert.equal(isVendorToolRejectedByTarget({
+      [field]: "Firehose process failed: ERROR: Tool doesn't come from ZTE.",
+    }), true, field);
+  }
+  for (const text of [
+    "Device manufacturer: ZTE",
+    "Firehose process failed: ERROR: Timed out waiting for ZTE device.",
+    "ERROR: Tool doesn't come from ZTECompatibleVendor.",
+    "ERROR: ZTE tool was not found.",
+  ]) {
+    assert.equal(isVendorToolRejectedByTarget({ stderr: text }), false, text);
+  }
+  assert.equal(isVendorToolRejectedByTarget(undefined), false);
 });
 
 test("QIL read operations normalize the P636A01 eMMC label before invoking the CLI", async () => {
@@ -78,7 +89,6 @@ test("QIL read operations normalize the P636A01 eMMC label before invoking the C
       toolRoot: temp,
       catalogPath,
       coordinator: new TaskCoordinator(),
-      wslHost: true,
       runner: async (_command, args) => {
         calls.push(args);
         return { stdout: "Read completed", stderr: "" };
@@ -94,7 +104,7 @@ test("QIL read operations normalize the P636A01 eMMC label before invoking the C
       timeoutMs: 60_000,
     });
     assert.ok(calls.at(-1).includes("--memory-type=EMMC"));
-    assert.ok(calls.at(-1).includes("--zlp-aware-host=false"));
+    assert.equal(calls.at(-1).includes("--zlp-aware-host=false"), false);
     assert.equal(calls.at(-1).some((argument) => argument === "--memory-type=eMMC"), false);
   } finally {
     await rm(temp, { recursive: true, force: true });
@@ -148,7 +158,8 @@ test("QIL log cleanup also runs after the tool reports a failure", async () => {
         throw new Error("synthetic QIL failure");
       },
     });
-    await assert.rejects(() => service.listDevices(), (error) => error.message === "synthetic QIL failure" && error.qilLogCleanup?.removed === 1);
+    await assert.rejects(() => service.listDevices(), (error) => error.message === "synthetic QIL failure"
+      && error.qilLogCleanup?.removed === 1 && error.output.includes("remove-after-failure"));
     assert.deepEqual(await readdir(logDirectory), []);
   } finally {
     await rm(temp, { recursive: true, force: true });
@@ -158,6 +169,25 @@ test("QIL log cleanup also runs after the tool reports a failure", async () => {
 test("QIL cleanup helper rejects unowned or invalid process scopes", async () => {
   assert.deepEqual(await cleanupQilLogsForPid(null, 10, new Set()), { removed: 0, failed: [], skipped: true });
   assert.deepEqual(await cleanupQilLogsForPid("/tmp", null, new Set()), { removed: 0, failed: [], skipped: true });
+});
+
+test("QIL failure diagnostics are bounded and contain only new logs from the operation process", async () => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), "adh-qil-failure-logs-"));
+  const existing = "qil_existing_PID_6262_START_1.log";
+  try {
+    await writeFile(path.join(temp, existing), "old-private-data");
+    await writeFile(path.join(temp, "qil_other_PID_7272_START_1.log"), "unrelated-private-data");
+    await writeFile(path.join(temp, "qil_current_PID_6262_START_1.log"), `BEGIN DIAGNOSTICS\n${"x".repeat(150_000)}\nFINAL SAHARA FAILURE`);
+    const diagnostic = await readQilFailureLogs(temp, 6262, new Set([existing]));
+    assert.match(diagnostic, /BEGIN DIAGNOSTICS/);
+    assert.match(diagnostic, /FINAL SAHARA FAILURE/);
+    assert.match(diagnostic, /中间日志已省略/);
+    assert.doesNotMatch(diagnostic, /old-private-data|unrelated-private-data/);
+    assert.ok(diagnostic.length < 66_000);
+    assert.equal(await readQilFailureLogs(temp, null), "");
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
 });
 
 function createSyntheticGpt({ sectorSize = 4096, name = "boot", startSector = 40, endSector = 47 } = {}) {
@@ -319,11 +349,11 @@ test("QIL device parser keeps one multi-line record and captures EDL Chip ID", (
   assert.equal(devices[0].protocol, "SAHARA");
 });
 
-test("QIL device parser accepts the documented Linux one-line EDL record", () => {
-  const [device] = parseQilDevices("Protocol Type: 3 --- /dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0 EDL device found!!!");
-  assert.equal(device.id, "/dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0");
-  assert.equal(device.port, "/dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0");
-  assert.equal(device.usbTopology, "2-2:1.0");
+test("QIL device parser extracts a Windows COM port from a one-line EDL record", () => {
+  const [device] = parseQilDevices("Protocol Type: 3 --- Qualcomm HS-USB QDLoader 9008 (COM3) EDL device found!!!");
+  assert.equal(device.id, "Qualcomm HS-USB QDLoader 9008 (COM3)");
+  assert.equal(device.port, "COM3");
+  assert.equal(device.usbTopology, null);
   assert.equal(device.protocol, "3");
 });
 
@@ -361,22 +391,24 @@ test("ADB SoC ID never becomes an EDL or Firehose authorization rule", async () 
   const models = await loadSupportedModels(catalogPath);
   const model = findSupportedModel(models, "NX809J");
   assert.equal(model.adbMatch.socId, "660");
-  assert.equal(verifyEdlDiscoveryIdentity(model, { chipId: "660" }).status, "unconfigured");
-  assert.equal(verifyEdlDiscoveryIdentity(model, { chipId: "0x294" }).status, "unconfigured");
+  assert.equal(verifyEdlDiscoveryIdentity(model, { chipId: "660" }).status, "mismatch");
+  assert.equal(verifyEdlDiscoveryIdentity(model, { chipId: "0x294" }).status, "mismatch");
+  assert.equal(verifyEdlDiscoveryIdentity(model, { chipId: "0x046A" }).status, "matched");
   assert.equal(verifyFirehoseFacts(model, { chipId: "0x294", storageType: "UFS" }).matched, false);
 });
 
-test("a failed probe reports the observed EDL Chip ID without treating it as a Firehose fact", async () => {
+test("a failed probe reports the observed EDL Chip ID without treating it as a Firehose fact", async t => {
   const toolRoot = path.resolve(testDirectory, "../../tool");
   const service = new QilService({
-    executable: path.join(toolRoot, "linux-x64/qil/qil"),
+    executable: path.join(toolRoot, "win32-x64/qil/qil.exe"),
     toolRoot,
     catalogPath,
     coordinator: new TaskCoordinator(),
     runner: async () => ({ stdout: "Memory Type: UFS\nSector Size In Bytes: 4096\nPhysical Partitions: 6", stderr: "" }),
   });
+  await useSyntheticProgrammers(t, service);
   await assert.rejects(
-    service.probe({ deviceId: "edl-observation", modelCode: "NX809J", discoveryFacts: { chipId: "0xA55A" } }),
+    service.probe({ deviceId: "edl-observation", modelCode: "NX737J", discoveryFacts: { chipId: "0xA55A" } }),
     (error) => error.code === "FIREHOSE_HARDWARE_RULE_MISSING"
       && error.facts.edlChipId === "0xA55A"
       && error.facts.chipId === null
@@ -384,10 +416,10 @@ test("a failed probe reports the observed EDL Chip ID without treating it as a F
   );
 });
 
-test("a target-rejected Programmer ends Sahara without issuing a Firehose authorization", async () => {
+test("a target-rejected Programmer ends Sahara without issuing a Firehose authorization", async t => {
   const toolRoot = path.resolve(testDirectory, "../../tool");
   const service = new QilService({
-    executable: path.join(toolRoot, "linux-x64/qil/qil"),
+    executable: path.join(toolRoot, "win32-x64/qil/qil.exe"),
     toolRoot,
     catalogPath,
     programmerCandidatesPath: path.resolve(testDirectory, "../../desktop/config/programmer-candidates.json"),
@@ -400,15 +432,104 @@ test("a target-rejected Programmer ends Sahara without issuing a Firehose author
       throw error;
     },
   });
+  await useSyntheticProgrammers(t, service);
   await assert.rejects(
-    service.probe({ deviceId: "edl-rejected", modelCode: "NX809J", discoveryFacts: { chipId: "0x294" } }),
+    service.probe({ deviceId: "edl-rejected", modelCode: "NX809J", discoveryFacts: { chipId: "0x046A" } }),
     (error) => error.code === "EDL_PROGRAMMER_REJECTED_BY_TARGET"
       && error.modelCode === "NX809J"
-      && error.facts.edlChipId === "0x294"
+      && error.facts.edlChipId === "0x046A"
       && /无法在此状态下继续进入 Firehose/.test(error.message)
       && /QIL Sahara transfer failed/.test(error.message)
       && /Specified device programmer file/.test(error.stderr),
   );
+  assert.equal(service.verificationTokens.size, 0);
+});
+
+for (const timedOut of [true, false]) {
+  test(`an explicit vendor tool rejection takes precedence when timedOut is ${timedOut} without issuing authorization`, async t => {
+    const toolRoot = path.resolve(testDirectory, "../../tool");
+    const diagnostics = {
+      timedOut,
+      stdout: "Firehose protocol selected",
+      stderr: "Firehose process failed: ERROR: Tool doesn't come from ZTE.",
+      output: "Original QIL diagnostic log",
+      exitCode: timedOut ? null : 1,
+    };
+    const service = new QilService({
+      executable: path.join(toolRoot, "win32-x64/qil/qil.exe"), toolRoot, catalogPath,
+      coordinator: new TaskCoordinator(), logDirectory: null,
+      runner: async () => {
+        throw Object.assign(new Error(timedOut ? "命令执行超过 120000 ms" : "QIL Firehose failed"), {
+          code: timedOut ? "COMMAND_TIMEOUT" : "COMMAND_FAILED", ...diagnostics,
+        });
+      },
+    });
+    await useSyntheticProgrammers(t, service);
+    await assert.rejects(service.probe({ deviceId: "edl-vendor-rejected", modelCode: "NX809J", discoveryFacts: { chipId: "0x046A" } }), error => {
+      assert.equal(error.code, "EDL_VENDOR_TOOL_REJECTED");
+      assert.match(error.message, /Firehose 阶段拒绝当前工具/);
+      assert.match(error.message, /未完成硬件校验，也未开放分区读写/);
+      assert.match(error.message, /支持该机型厂商校验的通信方案/);
+      assert.equal(error.sessionEnded, true);
+      assert.equal(error.modelCode, "NX809J");
+      assert.deepEqual(error.facts, { edlChipId: "0x046A" });
+      for (const [field, value] of Object.entries(diagnostics)) assert.equal(error[field], value, field);
+      return true;
+    });
+    assert.equal(service.verificationTokens.size, 0);
+  });
+}
+
+test("an explicit Sahara rejection takes precedence over a later probe timeout and preserves diagnostics", async t => {
+  const toolRoot = path.resolve(testDirectory, "../../tool");
+  const diagnostics = {
+    timedOut: true,
+    stdout: "Sahara download started",
+    stderr: "Specified device programmer file: 'xbl_s_devprg_ns.melf' is invalid. A Sahara reset signal was received from the target device, indicating a failure during the programming process.",
+    output: "Original Sahara diagnostic log",
+  };
+  const service = new QilService({
+    executable: path.join(toolRoot, "win32-x64/qil/qil.exe"), toolRoot, catalogPath,
+    coordinator: new TaskCoordinator(), logDirectory: null,
+    runner: async () => {
+      throw Object.assign(new Error("命令执行超过 120000 ms"), { code: "COMMAND_TIMEOUT", ...diagnostics });
+    },
+  });
+  await useSyntheticProgrammers(t, service);
+  await assert.rejects(service.probe({ deviceId: "edl-sahara-rejected", modelCode: "NX809J" }), error => {
+    assert.equal(error.code, "EDL_PROGRAMMER_REJECTED_BY_TARGET");
+    assert.equal(error.sessionEnded, true);
+    assert.equal(error.modelCode, "NX809J");
+    assert.match(error.message, /Sahara 阶段拒绝/);
+    for (const [field, value] of Object.entries(diagnostics)) assert.equal(error[field], value, field);
+    return true;
+  });
+  assert.equal(service.verificationTokens.size, 0);
+});
+
+test("a probe timeout explains the unfinished verification and preserves diagnostics without authorizing reads", async t => {
+  const toolRoot = path.resolve(testDirectory, "../../tool");
+  const service = new QilService({
+    executable: path.join(toolRoot, "win32-x64/qil/qil.exe"), toolRoot, catalogPath,
+    coordinator: new TaskCoordinator(), logDirectory: null,
+    runner: async () => {
+      throw Object.assign(new Error("命令执行超过 120000 ms"), {
+        code: "COMMAND_TIMEOUT", timedOut: true, stdout: "Waiting for protocol", stderr: "Device manufacturer: ZTE", output: "Sahara diagnostic",
+      });
+    },
+  });
+  await useSyntheticProgrammers(t, service);
+  await assert.rejects(service.probe({ deviceId: "edl-timeout", modelCode: "NX809J" }), error => {
+    assert.equal(error.code, "EDL_PROBE_TIMEOUT");
+    assert.match(error.message, /通信校验超时（120 秒）/);
+    assert.equal(error.sessionEnded, true);
+    assert.equal(error.modelCode, "NX809J");
+    assert.equal(error.timedOut, true);
+    assert.equal(error.stdout, "Waiting for protocol");
+    assert.equal(error.stderr, "Device manufacturer: ZTE");
+    assert.equal(error.output, "Sahara diagnostic");
+    return true;
+  });
   assert.equal(service.verificationTokens.size, 0);
 });
 
@@ -487,7 +608,7 @@ test("QIL probe stops before Programmer loading when discovery Chip ID mismatche
     const configuredCatalogPath = path.join(temp, "supported-models.json");
     await writeFile(configuredCatalogPath, JSON.stringify(catalog), "utf8");
     const service = new QilService({
-      executable: path.join(toolRoot, "linux-x64/qil/qil"),
+      executable: path.join(toolRoot, "win32-x64/qil/qil.exe"),
       toolRoot,
       catalogPath: configuredCatalogPath,
       programmerCandidatesPath: path.resolve(testDirectory, "../../desktop/config/programmer-candidates.json"),
@@ -518,7 +639,7 @@ test("third-party Programmer requires backend verification of both risk confirma
     const models = await loadSupportedModels(catalogPath);
     const model = findSupportedModel(models, "NX809J");
     const service = new QilService({
-      executable: path.resolve(testDirectory, "../../tool/linux-x64/qil/qil"),
+      executable: path.resolve(testDirectory, "../../tool/win32-x64/qil/qil.exe"),
       toolRoot: path.resolve(testDirectory, "../../tool"),
       catalogPath,
       coordinator: new TaskCoordinator(),
@@ -578,10 +699,10 @@ test("built-in Programmer is rehashed before Sahara and modified files are block
   }
 });
 
-test("all 35 built-in Programmer artifacts match the packaged integrity manifest", async () => {
+resourceTest("all 35 built-in Programmer artifacts match the packaged integrity manifest", { resources: [path.resolve(testDirectory, "../../tool/programmers")] }, async () => {
   const toolRoot = path.resolve(testDirectory, "../../tool");
   const service = new QilService({
-    executable: path.join(toolRoot, "linux-x64/qil/qil"),
+    executable: path.join(toolRoot, "win32-x64/qil/qil.exe"),
     toolRoot,
     catalogPath,
     coordinator: new TaskCoordinator(),
@@ -630,7 +751,7 @@ test("QIL runtime workspace is removed after command failure", async () => {
   const toolRoot = path.resolve(testDirectory, "../../tool");
   let runtimeDirectory;
   const service = new QilService({
-    executable: path.join(toolRoot, "linux-x64/qil/qil"),
+    executable: path.join(toolRoot, "win32-x64/qil/qil.exe"),
     toolRoot,
     catalogPath,
     coordinator: new TaskCoordinator(),
@@ -644,7 +765,7 @@ test("QIL runtime workspace is removed after command failure", async () => {
   await assert.rejects(stat(runtimeDirectory), (error) => error.code === "ENOENT");
 });
 
-test("QIL probe requests verbose programmer logs and issues a token only after exact verification", async () => {
+test("QIL probe requests verbose programmer logs and issues a token only after exact verification", async t => {
   const temp = await mkdtemp(path.join(os.tmpdir(), "adh-qil-probe-rule-"));
   const calls = [];
   const toolRoot = path.resolve(testDirectory, "../../tool");
@@ -654,7 +775,7 @@ test("QIL probe requests verbose programmer logs and issues a token only after e
     const configuredCatalogPath = path.join(temp, "supported-models.json");
     await writeFile(configuredCatalogPath, JSON.stringify(catalog), "utf8");
     const service = new QilService({
-      executable: path.join(toolRoot, "linux-x64/qil/qil"),
+      executable: path.join(toolRoot, "win32-x64/qil/qil.exe"),
       toolRoot,
       catalogPath: configuredCatalogPath,
       programmerCandidatesPath: path.resolve(testDirectory, "../../desktop/config/programmer-candidates.json"),
@@ -668,6 +789,7 @@ test("QIL probe requests verbose programmer logs and issues a token only after e
       },
     });
 
+    await useSyntheticProgrammers(t, service);
     const result = await service.probe({ deviceId: "edl-660", modelCode: "NX809J", discoveryFacts: { chipId: "0x294" } });
     assert.ok(calls[0].includes("--verbose"));
     assert.ok(calls[0].includes("--reset=false"));
@@ -1570,7 +1692,7 @@ test("fixed zh-CN Recovery BCB is rehashed before any misc write", async () => {
   const bcbPath = path.join(recoveryRoot, "misc_wipedata.img");
   try {
     await mkdir(recoveryRoot, { recursive: true });
-    await cp(path.resolve(testDirectory, "../../tool/recovery/misc_wipedata.img"), bcbPath);
+    await writeFile(bcbPath, recoveryFixture());
     const service = new QilService({ executable: path.join(temp, "qil"), toolRoot: temp, catalogPath, coordinator: new TaskCoordinator() });
     const verified = await service.verifyFixedRecoveryAsset("misc_wipedata.img");
     assert.equal(verified.size, 8192);
@@ -1596,7 +1718,7 @@ test("9008 clear-data reuses the post-flash GPT, writes fixed zh-CN BCB, then re
     await mkdir(path.join(toolRoot, "recovery"), { recursive: true });
     await mkdir(scanWorking, { recursive: true });
     await writeFile(executable, "qil");
-    await cp(path.resolve(testDirectory, "../../tool/recovery/misc_wipedata.img"), path.join(toolRoot, "recovery", "misc_wipedata.img"));
+    await writeFile(path.join(toolRoot, "recovery", "misc_wipedata.img"), recoveryFixture());
     const service = new QilService({
       executable,
       toolRoot,
@@ -1726,13 +1848,13 @@ test("QIL discovery merges stdout and stderr without letting a zero-device banne
       coordinator: new TaskCoordinator(),
       runner: async () => ({
         stdout: "Device enumeration completed. Found 0 device(s).\nNo devices found",
-        stderr: "Protocol Type: 3 --- /dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0 EDL device found!!!",
+        stderr: "Protocol Type: 3 --- Qualcomm HS-USB QDLoader 9008 (COM3) EDL device found!!!",
         exitCode: 0,
       }),
     });
     assert.deepEqual(await service.listDevices(), [{
-      id: "/dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0",
-      description: "/dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0",
+      id: "Qualcomm HS-USB QDLoader 9008 (COM3)",
+      description: "Qualcomm HS-USB QDLoader 9008 (COM3)",
       handle: null,
       serialNumber: null,
       adbSerialNumber: null,
@@ -1740,11 +1862,11 @@ test("QIL discovery merges stdout and stderr without letting a zero-device banne
       vid: null,
       pid: null,
       location: null,
-      port: "/dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0",
-      usbTopology: "2-2:1.0",
+      port: "COM3",
+      usbTopology: null,
       protocol: "3",
       state: "edl",
-      raw: "Protocol Type: 3 --- /dev/QCOM_LIBUSB_QDLoader_9008_2-2:1.0 EDL device found!!!",
+      raw: "Protocol Type: 3 --- Qualcomm HS-USB QDLoader 9008 (COM3) EDL device found!!!",
     }]);
   } finally {
     await rm(temp, { recursive: true, force: true });

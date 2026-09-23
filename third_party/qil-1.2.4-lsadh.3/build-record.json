@@ -1,0 +1,11 @@
+{
+  "localVersion": "1.2.4-lsadh.3",
+  "upstreamCommit": "319ded696d0fc934a5eebfcbf40659e4b5ed062d",
+  "builtAt": "2026-09-22T09:53:33.5752571Z",
+  "generator": "Visual Studio 18 2026",
+  "toolset": "v142",
+  "visualStudioPath": "C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise",
+  "sha256": "c5625be0b677579e36e78b58d8751b492ed501ea03055336f0d32d38e8c3fff7",
+  "offlineConfigureTest": "passed",
+  "deviceCommandsExecuted": false
+}

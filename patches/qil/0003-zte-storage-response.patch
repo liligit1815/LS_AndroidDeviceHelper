@@ -1,0 +1,223 @@
+diff --git a/src/protocol/firehose-loader/FirehoseLoader.cpp b/src/protocol/firehose-loader/FirehoseLoader.cpp
+index 310efd6..42a69d6 100644
+--- a/src/protocol/firehose-loader/FirehoseLoader.cpp
++++ b/src/protocol/firehose-loader/FirehoseLoader.cpp
+@@ -905,6 +905,10 @@ void FirehoseLoader::clearSettings()
+    m_interalErrorString.clear();
+    m_errorFromDevice.clear();
+    m_firehoseOem.clear();
++   m_readingZteStorageInfo = false;
++   m_continueMetadataResponse = false;
++   m_storageMetadataSeen = 0;
++   m_responseAttributes.clear();
+ 
+    if(global_file_path_list != nullptr)
+    {
+@@ -2735,7 +2739,17 @@ int32_t FirehoseLoader::processCommand(int32_t argc, char* argv[])
+       getoptarg(static_cast<int32_t>(i), argv, MyOpt, MAX_STRING_SIZE, MyArg, MAX_STRING_SIZE);
+       // dbg (LOG_INFO, "Looks like opt='%s' and arg='%s'\n\n",MyOpt,MyArg);
+       // get memory type first
+-      if(strncmp(MyOpt, "memoryname=", MAX(strlen(MyOpt), strlen("memoryname="))) == 0)
++      if(strncmp(MyOpt, "oem=", MAX(strlen(MyOpt), strlen("oem="))) == 0)
++      {
++         if(MyArg[0] != '\0' && strcmp(MyArg, "ZTE") != 0)
++         {
++            dbg(LOG_ERROR, "Unsupported Firehose OEM; expected ZTE or empty");
++            ExitAndShowLog(1);
++         }
++         m_firehoseOem = MyArg;
++         continue;
++      }
++      else if(strncmp(MyOpt, "memoryname=", MAX(strlen(MyOpt), strlen("memoryname="))) == 0)
+       {
+          if(MyArg[0] == 'u' || MyArg[0] == 'U')
+          {
+@@ -3691,6 +3705,8 @@ int32_t FirehoseLoader::processCommand(int32_t argc, char* argv[])
+          InitBufferWithXMLHeader(tx_buffer, FIREHOSE_TX_BUFFER_SIZE);
+          AppendToBuffer(tx_buffer, "<data>\n", FIREHOSE_TX_BUFFER_SIZE);
+          AppendToBuffer(tx_buffer, "<getstorageinfo ", FIREHOSE_TX_BUFFER_SIZE);
++         if(m_firehoseOem == "ZTE")
++            AppendToBuffer(tx_buffer, "print_json=\"1\" ", FIREHOSE_TX_BUFFER_SIZE);
+ 
+          sprintf(temp_buffer, "physical_partition_number=\"%i\" ", atoi(MyArg));
+          AppendToBuffer(tx_buffer, temp_buffer, FIREHOSE_TX_BUFFER_SIZE);
+@@ -3802,16 +3818,6 @@ int32_t FirehoseLoader::processCommand(int32_t argc, char* argv[])
+          Verbose = 1;
+          continue;
+       }
+-      else if(strncmp(MyOpt, "oem=", MAX(strlen(MyOpt), strlen("oem="))) == 0)
+-      {
+-         if(MyArg[0] != '\0' && strcmp(MyArg, "ZTE") != 0)
+-         {
+-            dbg(LOG_ERROR, "Unsupported Firehose OEM; expected ZTE or empty");
+-            ExitAndShowLog(1);
+-         }
+-         m_firehoseOem = MyArg;
+-         continue;
+-      }
+       else if(strncmp(MyOpt, "zlpawarehost=", MAX(strlen(MyOpt), strlen("zlpawarehost="))) == 0)
+       {
+          fh.attrs.ZlpAwareHost = atoi(MyArg);
+@@ -7246,6 +7252,8 @@ FirehoseLoader::SIZE_T FirehoseLoader::DetermineTag(char* Packet, SIZE_T Current
+    }
+ 
+    ResetAllAttributeAssignFlags();
++   m_responseAttributes.clear();
++   m_continueMetadataResponse = false;
+ 
+    // This chomps up empty space till we hit a tag
+    while(IsEmptySpace(Packet[CurrentPacketLoc]))
+@@ -7568,6 +7576,15 @@ FirehoseLoader::SIZE_T FirehoseLoader::DetermineAttributes(char* Packet, SIZE_T
+       CurrentPacketLoc += strlen((const char*)NewAttrValue);
+       CurrentPacketLoc++; // move past the closing quote " sign
+ 
++      if(m_readingZteStorageInfo && strcmp(NewTagName, "response") == 0)
++      {
++         if(!m_responseAttributes.emplace(NewAttrName, NewAttrValue).second)
++         {
++            dbg(LOG_ERROR, "Duplicate storage response attribute: %s", NewAttrName);
++            return 0;
++         }
++      }
++
+       // FIGURE OUT WHICH ATTRIBUTE AND ASSIGN VALUE
+ 
+       if(AssignAttribute(NewAttrName, NewAttrValue, sizeof(NewAttrValue)) != 0)
+@@ -8599,6 +8616,9 @@ FirehoseLoader::firehose_error_t FirehoseLoader::handleUnrecognized()
+        AppendToBuffer(tx_buffer,"/>\n</data>",FIREHOSE_TX_BUFFER_SIZE);
+    */
+ 
++   m_readingZteStorageInfo = m_firehoseOem == "ZTE" && strcmp(NewTagName, "getstorageinfo") == 0;
++   m_storageMetadataSeen = 0;
++
+    // tx_buffer already holds the XML file
+    sendTransmitBuffer();
+ 
+@@ -8611,7 +8631,11 @@ FirehoseLoader::firehose_error_t FirehoseLoader::handleUnrecognized()
+       CharsInBuffer = strlen(ReadBuffer);
+    }
+ 
+-   GetNextPacket(); // this will set all variables, including GotACK
++   firehose_error_t responseResult;
++   try { responseResult = GetNextPacket(); }
++   catch(...) { m_readingZteStorageInfo = false; throw; }
++   m_readingZteStorageInfo = false;
++   if(responseResult != FIREHOSE_SUCCESS) return FIREHOSE_ERROR;
+ 
+    if(GotACK)
+    {
+@@ -8849,7 +8873,11 @@ FirehoseLoader::firehose_error_t FirehoseLoader::GetNextPacket(void)
+ 
+       // Below is the function pointer, i.e. tag_handler_t
+       // CurrentHandlerFunction;
+-      (this->*(CurrentHandlerFunction))();
++      if((this->*(CurrentHandlerFunction))() != FIREHOSE_SUCCESS)
++      {
++         GotACK = 0;
++         return FIREHOSE_ERROR;
++      }
+ 
+       while(IsEmptySpace(ReadBuffer[PacketLoc]))
+       {
+@@ -8877,7 +8905,7 @@ FirehoseLoader::firehose_error_t FirehoseLoader::GetNextPacket(void)
+ 
+       TimeToBreak = 1; // assume in here once
+ 
+-      if(strncasecmp(NewTagName, "log", strlen((const char*)NewTagName)) == 0)
++      if(strncasecmp(NewTagName, "log", strlen((const char*)NewTagName)) == 0 || m_continueMetadataResponse)
+       {
+          TimeToBreak = 0; // to be here this packet was a log, so continue
+       }
+@@ -8890,15 +8918,72 @@ FirehoseLoader::firehose_error_t FirehoseLoader::GetNextPacket(void)
+ 
+ FirehoseLoader::firehose_error_t FirehoseLoader::handleResponse()
+ {
+-   GotACK = 0; // reset
+-
+-   dbg(LOG_DEBUG, "Response was '%s'", fh.attrs.value);
++   GotACK = 0;
++   m_continueMetadataResponse = false;
++   bool hasValue = false;
++   for(SIZE_T i = 0; i < (SIZE_T)ReturnNumAttributes(); ++i)
++      if(strcmp(AllAttributes[i].Name, "value") == 0 && AllAttributes[i].Assigned)
++         hasValue = true;
+ 
+-   if(strncasecmp((const char*)fh.attrs.value, "ack", strlen((const char*)fh.attrs.value)) == 0)
++   if(hasValue)
+    {
+-      GotACK = 1;
++      dbg(LOG_DEBUG, "Response was '%s'", fh.attrs.value);
++      if(strcasecmp(fh.attrs.value, "ACK") == 0) GotACK = 1;
++      else if(strcasecmp(fh.attrs.value, "NAK") != 0 && strcasecmp(fh.attrs.value, "NACK") != 0)
++      {
++         dbg(LOG_ERROR, "Invalid terminal Firehose response value");
++         return FIREHOSE_ERROR;
++      }
++      return FIREHOSE_SUCCESS;
+    }
+ 
++   // The ZTE programmer emits four numeric metadata responses before its final
++   // ACK. They are informational, never authorization to proceed with a command.
++   if(!m_readingZteStorageInfo || m_responseAttributes.empty())
++   {
++      dbg(LOG_ERROR, "Firehose response omitted its terminal value");
++      return FIREHOSE_ERROR;
++   }
++   for(const auto& attribute : m_responseAttributes)
++   {
++      unsigned bit = 0;
++      int base = 10;
++      uint64_t maximum = UINT64_MAX;
++      if(attribute.first == "wManufacturerID") { bit = 1; base = 16; maximum = 0xffff; }
++      else if(attribute.first == "bNumberLu") { bit = 2; maximum = 0xff; }
++      else if(attribute.first == "TotalLogicalBlocks") bit = 4;
++      else if(attribute.first == "qUnitSizeInBytes") bit = 8;
++      const std::string& value = attribute.second;
++      const size_t firstDigit = base == 16 && value.rfind("0x", 0) == 0 ? 2 : 0;
++      if(bit == 0 || (m_storageMetadataSeen & bit) != 0 || firstDigit == value.size())
++      {
++         dbg(LOG_ERROR, "Unexpected or duplicate ZTE storage metadata attribute");
++         return FIREHOSE_ERROR;
++      }
++      for(size_t i = firstDigit; i < value.size(); ++i)
++      {
++         const char c = value[i];
++         if(!((c >= '0' && c <= '9') || (base == 16 && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))))
++         {
++            dbg(LOG_ERROR, "Invalid numeric ZTE storage metadata");
++            return FIREHOSE_ERROR;
++         }
++      }
++      try
++      {
++         size_t consumed = 0;
++         const auto number = std::stoull(value, &consumed, base);
++         if(consumed != value.size() || number > maximum) throw std::out_of_range("storage metadata");
++      }
++      catch(...)
++      {
++         dbg(LOG_ERROR, "ZTE storage metadata is out of range");
++         return FIREHOSE_ERROR;
++      }
++      m_storageMetadataSeen |= bit;
++      dbg(LOG_INFO, "ZTE storage metadata: %s=%s", attribute.first.c_str(), value.c_str());
++   }
++   m_continueMetadataResponse = true;
+    return FIREHOSE_SUCCESS;
+ }
+ 
+diff --git a/src/protocol/firehose-loader/FirehoseLoader.h b/src/protocol/firehose-loader/FirehoseLoader.h
+index 15c353f..8ee8e4b 100644
+--- a/src/protocol/firehose-loader/FirehoseLoader.h
++++ b/src/protocol/firehose-loader/FirehoseLoader.h
+@@ -618,6 +618,10 @@ private:
+ 
+    // firehose_error_t GetNextPacket(void);
+ 
++   bool m_readingZteStorageInfo = false;
++   bool m_continueMetadataResponse = false;
++   unsigned m_storageMetadataSeen = 0;
++   std::map<std::string, std::string> m_responseAttributes;
+    std::string m_firehoseOem; // Explicit OEM attribute; never inferred from device data
+    char* ConfigXML; // used for --xml=firehose_config.xml
+    char* port_name;

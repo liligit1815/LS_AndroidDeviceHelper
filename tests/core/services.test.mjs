@@ -775,8 +775,11 @@ test("task coordinator enforces global and device-level concurrency", () => {
   const tasks = new TaskCoordinator({ maxParallel: 5 });
   tasks.start({ id: "mirror-a", deviceKey: "A", type: "mirror" });
   assert.doesNotThrow(() => tasks.start({ id: "reboot-a", deviceKey: "A", type: "adb-reboot" }));
+  assert.throws(() => tasks.start({ id: "install-during-reboot", deviceKey: "A", type: "apk-install" }), /当前设备/);
+  tasks.finish("reboot-a");
   assert.doesNotThrow(() => tasks.start({ id: "install-a-1", deviceKey: "A", type: "apk-install" }));
-  assert.doesNotThrow(() => tasks.start({ id: "install-a-2", deviceKey: "A", type: "apk-install" }));
+  assert.throws(() => tasks.start({ id: "install-a-2", deviceKey: "A", type: "apk-install" }), /当前设备/);
+  assert.doesNotThrow(() => tasks.start({ id: "install-b", deviceKey: "B", type: "apk-install" }));
   tasks.start({ id: "fastboot-a", deviceKey: "FASTBOOT-A", type: "fastboot-flash" });
   assert.throws(() => tasks.start({ id: "fastboot-a-2", deviceKey: "FASTBOOT-A", type: "fastboot-flash" }), /同一 Fastboot 设备/);
   assert.throws(() => tasks.start({ id: "fastboot-a-reboot", deviceKey: "FASTBOOT-A", type: "fastboot-reboot" }), /请等待任务结束/);

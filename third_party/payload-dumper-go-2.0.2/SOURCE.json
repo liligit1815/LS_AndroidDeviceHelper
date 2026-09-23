@@ -1,0 +1,8 @@
+{
+  "project": "ssut/payload-dumper-go",
+  "version": "2.0.2",
+  "url": "https://github.com/ssut/payload-dumper-go/releases/download/2.0.2/payload-dumper-go_2.0.2_windows_amd64.tar.gz",
+  "archiveSha256": "7ed78485afcb23a7f9ef7d1bbd8429ee11d87d69173b0c23e32cd8de2250e57b",
+  "executableSha256": "4111db087c8f84446d90477b45fdbf5f49c7f512df6494934525d71884e679ef",
+  "license": "Apache-2.0"
+}

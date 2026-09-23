@@ -24,6 +24,7 @@ const CONTROL_ACTIONS = Object.freeze({
   recents: ["KEYCODE_APP_SWITCH"],
   "volume-up": ["KEYCODE_VOLUME_UP"],
   "volume-down": ["KEYCODE_VOLUME_DOWN"],
+  mute: ["KEYCODE_VOLUME_MUTE"],
   power: ["KEYCODE_POWER"],
   "power-menu": ["--longpress", "KEYCODE_POWER"],
 });
@@ -82,17 +83,26 @@ export function buildScrcpyArgs(serial, options = {}) {
   const quality = options.quality ?? (transport === "wireless" ? "standard" : "high");
   if (!(quality in BIT_RATES)) throw new Error("投屏质量无效");
   const maxFps = options.maxFps ?? 120;
-  if (![60, 120].includes(maxFps)) throw new Error("帧率仅支持 60 或 120 FPS");
+  if (![30, 60, 90, 120].includes(maxFps)) throw new Error("帧率仅支持 30、60、90 或 120 FPS");
+  const bitRate = options.bitRateMbps ?? BIT_RATES[quality];
+  if (!Number.isInteger(bitRate) || bitRate < 1 || bitRate > 100) throw new Error("视频码率必须为 1 至 100 Mbps");
+  const maxSize = options.maxSize ?? (quality === "original" ? 0 : 1920);
+  if (!Number.isInteger(maxSize) || (maxSize !== 0 && (maxSize < 320 || maxSize > 8192))) throw new Error("最大分辨率必须为原生或 320 至 8192");
+  for (const key of ["audio", "clipboard", "fullscreen", "stayAwake", "alwaysOnTop", "lockOrientation"]) {
+    if (options[key] !== undefined && typeof options[key] !== "boolean") throw new Error(`投屏选项 ${key} 必须为开关值`);
+  }
 
   const args = [
     `--serial=${target}`,
     `--max-fps=${maxFps}`,
-    `--video-bit-rate=${BIT_RATES[quality]}M`,
+    `--video-bit-rate=${bitRate}M`,
     "--push-target=/sdcard/Download/",
-    "--stay-awake",
     `--window-title=AndroidDrviceHelper · ${target}`,
   ];
-  if (quality !== "original") args.push(`--max-size=${options.maxSize ?? 1920}`);
+  if (maxSize !== 0) args.push(`--max-size=${maxSize}`);
+  if (options.stayAwake !== false) args.push("--stay-awake");
+  if (options.alwaysOnTop) args.push("--always-on-top");
+  if (options.lockOrientation) args.push("--capture-orientation=@");
   if (options.audio === false) args.push("--no-audio");
   if (options.clipboard === false) args.push("--no-clipboard-autosync");
   if (options.fullscreen) args.push("--fullscreen");
@@ -129,9 +139,6 @@ export class ScrcpyService {
       env: {
         ...(this.adbExecutable ? { ADB: this.adbExecutable } : {}),
         PATH: [adbDirectory, executableDirectory, process.env.PATH].filter(Boolean).join(path.delimiter),
-        ...(process.platform === "linux" ? {
-          LD_LIBRARY_PATH: [executableDirectory, process.env.LD_LIBRARY_PATH].filter(Boolean).join(path.delimiter),
-        } : {}),
       },
     });
     const transport = options.transport ?? (/^[^:]+:\d+$/.test(target) ? "wireless" : "usb");

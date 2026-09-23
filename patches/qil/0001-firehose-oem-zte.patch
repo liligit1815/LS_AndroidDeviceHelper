@@ -1,0 +1,530 @@
+diff --git a/src/SoftwareDownload.cpp b/src/SoftwareDownload.cpp
+index af55c09..415d400 100644
+--- a/src/SoftwareDownload.cpp
++++ b/src/SoftwareDownload.cpp
+@@ -81,13 +81,13 @@ ErrorType SoftwareDownload::setDdrStorePath(const std::string& path)
+    LIB_CATCH
+    return result;
+ }
+-ErrorType SoftwareDownload::resetDevice(const int32_t timeout, const bool skipSahara)
++ErrorType SoftwareDownload::resetDevice(const int32_t timeout, const bool skipSahara, const std::string& firehoseOem)
+ {
+    QC::ErrorType result;
+    try
+    {
+       QFS_CHECK_INITIALIZE
+-      result.errorCode = g_handlers[m_deviceHandle]->resetDevice(timeout, skipSahara);
++      result.errorCode = g_handlers[m_deviceHandle]->resetDevice(timeout, skipSahara, firehoseOem);
+    }
+    LIB_CATCH
+    return result;
+diff --git a/src/cli/CliArgumentDefinitions.cpp b/src/cli/CliArgumentDefinitions.cpp
+index b1fab37..bd37141 100644
+--- a/src/cli/CliArgumentDefinitions.cpp
++++ b/src/cli/CliArgumentDefinitions.cpp
+@@ -366,6 +366,27 @@ void CliArgumentDefinitions::initialize()
+    };
+ 
+    // ADVANCED OPTIONS
++   argumentDefinitions["firehose-oem"] = {
++      "firehose-oem",
++      "Optional OEM attribute for Firehose configure (ZTE only)",
++      ArgumentType::STRING,
++      ArgumentCategory::ADVANCED_OPTIONS,
++      "",
++      {},
++      false,
++      "qil --get-flash-info --device=12345 --memory-type=UFS "
++      "--device-programmer=/path/to/programmer --reset=false --firehose-oem=ZTE",
++      "Omitted or empty preserves the standard configure packet. Only ZTE is supported.",
++      [](QC::CLI::CliOptions& options, const std::string& value) {
++         if(!value.empty() && value != "ZTE")
++         {
++            QC_THROW_CMDLINE_ERROR(QC::Common::Exception::INVALID_PARAMETERS,
++                                   "firehose-oem", "Expected ZTE or an empty value");
++         }
++         options.downloadBuildOptions.__set_firehoseOem(value);
++      }
++   };
++
+    argumentDefinitions["firehose-init-time"] = {
+       "firehose-init-time",
+       "Configure firehose initialization time in ms.",
+@@ -821,7 +842,8 @@ void CliArgumentDefinitions::initialize()
+           argumentDefinitions["raw-program"],
+           argumentDefinitions["patch-program"],
+           argumentDefinitions["digest-header-type"],
+-          argumentDefinitions["zlp-aware-host"],
++          argumentDefinitions["firehose-oem"],
++        argumentDefinitions["zlp-aware-host"],
+           argumentDefinitions["verbose"],
+           argumentDefinitions["port-trace"]
+        },
+@@ -839,6 +861,7 @@ void CliArgumentDefinitions::initialize()
+        },
+        {argumentDefinitions["slot"],
+         argumentDefinitions["digest-header-type"],
++        argumentDefinitions["firehose-oem"],
+         argumentDefinitions["zlp-aware-host"],
+         argumentDefinitions["verbose"],
+         argumentDefinitions["port-trace"]},
+@@ -854,8 +877,9 @@ void CliArgumentDefinitions::initialize()
+           argumentDefinitions["out"],
+ 
+        },
+-       {argumentDefinitions["raw-program"], 
+-        argumentDefinitions["zlp-aware-host"], 
++       {argumentDefinitions["raw-program"],
++        argumentDefinitions["firehose-oem"],
++        argumentDefinitions["zlp-aware-host"],
+         argumentDefinitions["verbose"],
+         argumentDefinitions["port-trace"]},
+        "qil --create-validation-digest --build=/path/to/build "
+@@ -885,6 +909,7 @@ void CliArgumentDefinitions::initialize()
+         argumentDefinitions["skip-sahara"],
+         argumentDefinitions["firehose-init-time"],
+         argumentDefinitions["firehose-rx-timeout"],
++        argumentDefinitions["firehose-oem"],
+         argumentDefinitions["zlp-aware-host"],
+         argumentDefinitions["port-trace"]},
+        "qil --erase-partitions --device=12345 --memory-type=UFS, "
+@@ -915,7 +940,8 @@ void CliArgumentDefinitions::initialize()
+           argumentDefinitions["firehose-init-time"],
+           argumentDefinitions["firehose-rx-timeout"],
+           argumentDefinitions["validate-image-size"],
+-          argumentDefinitions["zlp-aware-host"],
++          argumentDefinitions["firehose-oem"],
++        argumentDefinitions["zlp-aware-host"],
+           argumentDefinitions["verbose"],
+           argumentDefinitions["port-trace"]
+        },
+@@ -939,6 +965,7 @@ void CliArgumentDefinitions::initialize()
+         argumentDefinitions["skip-sahara"],
+         argumentDefinitions["firehose-init-time"],
+         argumentDefinitions["firehose-rx-timeout"],
++        argumentDefinitions["firehose-oem"],
+         argumentDefinitions["zlp-aware-host"],
+         argumentDefinitions["verbose"],
+         argumentDefinitions["port-trace"]},
+@@ -962,6 +989,7 @@ void CliArgumentDefinitions::initialize()
+         argumentDefinitions["skip-sahara"],
+         argumentDefinitions["firehose-init-time"],
+         argumentDefinitions["firehose-rx-timeout"],
++        argumentDefinitions["firehose-oem"],
+         argumentDefinitions["zlp-aware-host"],
+         argumentDefinitions["verbose"],
+         argumentDefinitions["port-trace"]},
+@@ -975,7 +1003,8 @@ void CliArgumentDefinitions::initialize()
+        {
+           argumentDefinitions["device"],
+        },
+-       {argumentDefinitions["zlp-aware-host"], 
++       {argumentDefinitions["firehose-oem"],
++        argumentDefinitions["zlp-aware-host"],
+         argumentDefinitions["verbose"],
+         argumentDefinitions["port-trace"]},
+        "qil --reset-device --device=12345",
+@@ -994,7 +1023,8 @@ void CliArgumentDefinitions::initialize()
+           argumentDefinitions["skip-sahara"],
+           argumentDefinitions["firehose-init-time"],
+           argumentDefinitions["firehose-rx-timeout"],
+-          argumentDefinitions["zlp-aware-host"],
++          argumentDefinitions["firehose-oem"],
++        argumentDefinitions["zlp-aware-host"],
+           argumentDefinitions["verbose"],
+           argumentDefinitions["port-trace"]
+        },
+@@ -1018,7 +1048,8 @@ void CliArgumentDefinitions::initialize()
+           argumentDefinitions["skip-sahara"],
+           argumentDefinitions["firehose-init-time"],
+           argumentDefinitions["firehose-rx-timeout"],
+-          argumentDefinitions["zlp-aware-host"],
++          argumentDefinitions["firehose-oem"],
++        argumentDefinitions["zlp-aware-host"],
+           argumentDefinitions["verbose"],
+           argumentDefinitions["port-trace"]
+        },
+@@ -1043,7 +1074,8 @@ void CliArgumentDefinitions::initialize()
+           argumentDefinitions["skip-sahara"],
+           argumentDefinitions["firehose-init-time"],
+           argumentDefinitions["firehose-rx-timeout"],
+-          argumentDefinitions["zlp-aware-host"],
++          argumentDefinitions["firehose-oem"],
++        argumentDefinitions["zlp-aware-host"],
+           argumentDefinitions["verbose"],
+           argumentDefinitions["port-trace"]
+        },
+diff --git a/src/cli/CliCommands.cpp b/src/cli/CliCommands.cpp
+index 5aac236..65a5266 100644
+--- a/src/cli/CliCommands.cpp
++++ b/src/cli/CliCommands.cpp
+@@ -1364,7 +1364,7 @@ int CliCommands::resetDevice(const CliOptions& options)
+ 
+       // Reset device
+       CFLOG_INFO("Resetting device...", false);
+-      result = softwareDownload->resetDevice(0, true);
++      result = softwareDownload->resetDevice(0, true, options.downloadBuildOptions.firehoseOem);
+       THROW_FROM_ERROR_TYPE(result, "device reset");
+ 
+       CFLOG_INFO("Reset device successfully!", false);
+diff --git a/src/cli/CliParser.cpp b/src/cli/CliParser.cpp
+index 41b515c..e0d8b4e 100644
+--- a/src/cli/CliParser.cpp
++++ b/src/cli/CliParser.cpp
+@@ -284,8 +284,13 @@ CliOptions CliParser::parse(int argc, char* argv[])
+                case ArgumentType::FLAG:
+                   CHECK_IF_NO_VALUE;
+                   break;
+-               case ArgumentType::BOOLEAN:
+                case ArgumentType::STRING:
++                  if(def->name != "firehose-oem")
++                  {
++                     CHECK_IF_VALUE_EXISTS;
++                  }
++                  break;
++               case ArgumentType::BOOLEAN:
+                case ArgumentType::INTEGER:
+                case ArgumentType::STRING_LIST:
+                case ArgumentType::PATH:
+diff --git a/src/exports/ImageManagementDefinitions.h b/src/exports/ImageManagementDefinitions.h
+index 8fe2a72..f8b87d6 100644
+--- a/src/exports/ImageManagementDefinitions.h
++++ b/src/exports/ImageManagementDefinitions.h
+@@ -113,6 +113,7 @@ typedef struct _DownloadBuildOptions__isset
+    , firmwarePath(false)
+    , downloadRxTimeoutInMs(false)
+    , zlpAwareHost(false)
++   , firehoseOem(false)
+    , lun(false)
+    , startSector(false)
+    , validateImageSize(false)
+@@ -148,6 +149,7 @@ typedef struct _DownloadBuildOptions__isset
+    bool firmwarePath : 1;
+    bool downloadRxTimeoutInMs : 1;
+    bool zlpAwareHost : 1;
++   bool firehoseOem : 1;
+    bool lun : 1;
+    bool startSector : 1;
+    bool validateImageSize : 1;
+@@ -280,6 +282,7 @@ public:
+    /*optional*/ std::string firmwarePath;
+    /*optional*/ int32_t downloadRxTimeoutInMs;
+    /*optional*/ bool zlpAwareHost;
++   /*optional*/ std::string firehoseOem;
+    /*optional*/ int32_t lun;
+    /*optional*/ int64_t startSector;
+    /*optional*/ bool validateImageSize;
+@@ -315,6 +318,7 @@ public:
+    void __set_firmwarePath(const std::string& val);
+    void __set_downloadRxTimeoutInMs(const int32_t val);
+    void __set_zlpAwareHost(const bool val);
++   void __set_firehoseOem(const std::string& val);
+    void __set_lun(const int32_t val);
+    void __set_startSector(const int64_t val);
+    void __set_validateImageSize(const bool val);
+diff --git a/src/exports/SoftwareDownload.h b/src/exports/SoftwareDownload.h
+index a400712..5c4de84 100644
+--- a/src/exports/SoftwareDownload.h
++++ b/src/exports/SoftwareDownload.h
+@@ -23,7 +23,7 @@ public:
+ 
+    ErrorType downloadBuild(const std::string& buildPath, const DownloadBuildOptions& options);
+    ErrorType setDdrStorePath(const std::string& path);
+-   ErrorType resetDevice(const int32_t timeout, const bool skipSahra);
++   ErrorType resetDevice(const int32_t timeout, const bool skipSahra, const std::string& firehoseOem = "");
+    ErrorType erasePartition(const DownloadBuildOptions& options);
+    ErrorType getFlashInfo(std::vector<FlashInfo>& flashInfo, const DownloadBuildOptions& options);
+ 
+diff --git a/src/function/ImageTransfer.cpp b/src/function/ImageTransfer.cpp
+index 97642da..c5acf09 100644
+--- a/src/function/ImageTransfer.cpp
++++ b/src/function/ImageTransfer.cpp
+@@ -1669,6 +1669,21 @@ void ImageTransfer::firehoseSetDownloadRxTimeoutInMs(const std::chrono::millisec
+ //
+ /// Set ZLP aware host option
+ // ----------------------------------------------------------------------------
++void ImageTransfer::firehoseSetOem(const std::string& oem)
++{
++   TOOLS_ASSERT_OR_THROW(oem.empty() || oem == "ZTE",
++      Device::Exception(Device::Exception::DEVICE_UNKNOWN_ERROR, "Unsupported Firehose OEM"));
++   m_firehoseOem = oem;
++}
++
++void ImageTransfer::appendFirehoseOemOption(Firehose::FirehoseCommandType& firehoseCommand)
++{
++   if(!m_firehoseOem.empty())
++   {
++      firehoseCommand.push_back(std::string("--oem=") + m_firehoseOem);
++   }
++}
++
+ void ImageTransfer::firehoseSetZlpAwareHost(ZlpAwareHostOption zlpAwareHost)
+ {
+    m_zlpAwareHost = zlpAwareHost;
+@@ -1849,6 +1864,7 @@ void ImageTransfer::firehoseErase(void)
+ 
+    notify(std::make_shared<ImageTransferEvent>(ImageTransferEvent::FIREHOSE_ERASE, "Partitions Erased"));
+ 
++   appendFirehoseOemOption(firehoseCommand);
+    pFirehose->processCommand(firehoseCommand, m_outputDir);
+ }
+ 
+@@ -2779,6 +2795,7 @@ void ImageTransfer::firehoseDoDownload(const std::filesystem::path& buildPathDir
+    {
+       notify(std::make_shared<
+              ImageTransferEvent>(ImageTransferEvent::FIREHOSE_UFS_PROVISIONING, "UFS Provision Started"));
++      appendFirehoseOemOption(firehoseCommand);
+       pFirehose->processCommand(firehoseCommand, m_outputDir);
+    }
+    else
+@@ -2793,6 +2810,7 @@ void ImageTransfer::firehoseDoDownload(const std::filesystem::path& buildPathDir
+          notify(std::make_shared<
+                 ImageTransferEvent>(ImageTransferEvent::TRANSFER_FIREHOSE_PROGRAMMER, "Download Started"));
+       }
++      appendFirehoseOemOption(firehoseCommand);
+       pFirehose->processCommand(firehoseCommand, m_outputDir, m_downloadRxTimeoutInMs);
+    }
+    notify(std::make_shared<ImageTransferEvent>(ImageTransferEvent::TRANSFER_FIREHOSE_PROGRAMMER, "Process Finished"));
+@@ -2815,6 +2833,7 @@ void ImageTransfer::firehoseReset()
+ 
+    notify(std::make_shared<ImageTransferEvent>(ImageTransferEvent::FIREHOSE_RESETTING, "Firehose resetting"));
+ 
++   appendFirehoseOemOption(firehoseCommand);
+    pFirehose->processCommand(firehoseCommand, m_outputDir);
+ }
+ 
+@@ -3326,6 +3345,7 @@ void ImageTransfer::firehoseSavePartitionSectors(const std::vector<DataChunkOpti
+    {
+       m_outputDir = imagePath;
+    }
++   appendFirehoseOemOption(firehoseCommand);
+    pFirehose->processCommand(firehoseCommand, m_outputDir);
+ }
+ 
+@@ -3425,6 +3445,7 @@ void ImageTransfer::firehoseFlashPartitionSectors(const std::vector<DataChunkOpt
+    {
+       firehoseCommand.push_back(std::string("--verify_programming_getsha"));
+    }
++   appendFirehoseOemOption(firehoseCommand);
+    pFirehose->processCommand(firehoseCommand, m_outputDir);
+ }
+ 
+@@ -3502,6 +3523,7 @@ void ImageTransfer::firehoseErasePartitionSectors(const std::vector<DataChunkOpt
+    firehoseCommand.push_back(std::string("--memoryname=" + firehoseGetMemoryName()));
+    firehoseCommand.push_back(std::string("--noprompt"));
+ 
++   appendFirehoseOemOption(firehoseCommand);
+    pFirehose->processCommand(firehoseCommand, m_outputDir);
+ }
+ 
+@@ -3535,6 +3557,7 @@ void ImageTransfer::firehoseGetStorageInfo(
+    }
+    notify(std::make_shared<
+           ImageTransferEvent>(ImageTransferEvent::FIREHOSE_GET_STORAGE_INFO, "Firehose get Storage Information"));
++   appendFirehoseOemOption(firehoseCommand);
+    pFirehose->processCommand(firehoseCommand, m_outputDir);
+    pFirehose->getStorageInfo(storageInfo);
+ }
+diff --git a/src/function/ImageTransfer.h b/src/function/ImageTransfer.h
+index 6bf1dbf..55afc4d 100644
+--- a/src/function/ImageTransfer.h
++++ b/src/function/ImageTransfer.h
+@@ -225,6 +225,7 @@ public:
+    void firehoseSetActivePartition(const int32_t activePartition);
+    void firehoseSetDownloadRxTimeoutInMs(const std::chrono::milliseconds& downloadRxTimeoutInMs);
+    void firehoseSetZlpAwareHost(ZlpAwareHostOption zlpAwareHost);
++   void firehoseSetOem(const std::string& oem);
+    void firehoseSetOutpuDir(const std::filesystem::path& outputDir);
+    void firehoseSetReadImages(bool bEnableReadImages);
+    void firehoseSetValidateImageSize(bool bValidateImageSize);
+@@ -319,6 +320,7 @@ private:
+    uint32_t getPartitionDefaultSectorSize(MemoryType type);
+    void getPartitionDefaultSectorParameterNand(uint32_t& pageSize, uint32_t& pagePerBlock);
+    static bool isRunningOnWSL();
++   void appendFirehoseOemOption(Device::Protocol::Firehose::FirehoseCommandType& firehoseCommand);
+    void appendZlpAwareHostOption(Device::Protocol::Firehose::FirehoseCommandType& firehoseCommand);
+    void prepareDownloadCmd(
+       const std::filesystem::path& buildPathDir,
+@@ -363,6 +365,7 @@ private:
+    std::filesystem::path m_validationDigestsFile; ///< Build validation digest file
+ 
+    std::chrono::milliseconds m_downloadRxTimeoutInMs; ///< RX timeout in millisecond
++   std::string m_firehoseOem; ///< Optional OEM configure attribute, empty by default
+    ZlpAwareHostOption m_zlpAwareHost; ///< ZLP aware host option
+    int32_t m_lun;                                     ///<  Logical unit number of storage device
+    int32_t m_startSector;                             ///< Number of partition sectors
+diff --git a/src/protocol/firehose-loader/FirehoseLoader.cpp b/src/protocol/firehose-loader/FirehoseLoader.cpp
+index 0f10757..310efd6 100644
+--- a/src/protocol/firehose-loader/FirehoseLoader.cpp
++++ b/src/protocol/firehose-loader/FirehoseLoader.cpp
+@@ -273,6 +273,7 @@ FirehoseLoader::FirehoseLoader(const FirehosePtr& pFirehose)
+       "generatesha256file",
+       "verifysha256file",
+       "zlpawarehost=",
++      "oem=",
+       "validate_image_size",
+       "maxreadpayloadsizeinbytes=",
+       "excludeerasepartitioninfo="}
+@@ -903,6 +904,7 @@ void FirehoseLoader::clearSettings()
+    memset(&CurrentHandlerFunction, 0, sizeof(CurrentHandlerFunction));
+    m_interalErrorString.clear();
+    m_errorFromDevice.clear();
++   m_firehoseOem.clear();
+ 
+    if(global_file_path_list != nullptr)
+    {
+@@ -3800,6 +3802,16 @@ int32_t FirehoseLoader::processCommand(int32_t argc, char* argv[])
+          Verbose = 1;
+          continue;
+       }
++      else if(strncmp(MyOpt, "oem=", MAX(strlen(MyOpt), strlen("oem="))) == 0)
++      {
++         if(MyArg[0] != '\0' && strcmp(MyArg, "ZTE") != 0)
++         {
++            dbg(LOG_ERROR, "Unsupported Firehose OEM; expected ZTE or empty");
++            ExitAndShowLog(1);
++         }
++         m_firehoseOem = MyArg;
++         continue;
++      }
+       else if(strncmp(MyOpt, "zlpawarehost=", MAX(strlen(MyOpt), strlen("zlpawarehost="))) == 0)
+       {
+          fh.attrs.ZlpAwareHost = atoi(MyArg);
+@@ -8968,6 +8980,10 @@ void FirehoseLoader::LoadConfigureIntoTXBuffer(void)
+    InitBufferWithXMLHeader(tx_buffer, FIREHOSE_TX_BUFFER_SIZE);
+    AppendToBuffer(tx_buffer, "<data>\n", FIREHOSE_TX_BUFFER_SIZE);
+    AppendToBuffer(tx_buffer, "<configure ", FIREHOSE_TX_BUFFER_SIZE);
++   if(m_firehoseOem == "ZTE")
++   {
++      AppendToBuffer(tx_buffer, "Oem=\"ZTE\" ", FIREHOSE_TX_BUFFER_SIZE);
++   }
+ 
+    sprintf(temp_buffer, "MemoryName=\"%s\" ", fh.attrs.MemoryName);
+    AppendToBuffer(tx_buffer, temp_buffer, FIREHOSE_TX_BUFFER_SIZE);
+diff --git a/src/protocol/firehose-loader/FirehoseLoader.h b/src/protocol/firehose-loader/FirehoseLoader.h
+index 5c89fe3..15c353f 100644
+--- a/src/protocol/firehose-loader/FirehoseLoader.h
++++ b/src/protocol/firehose-loader/FirehoseLoader.h
+@@ -618,6 +618,7 @@ private:
+ 
+    // firehose_error_t GetNextPacket(void);
+ 
++   std::string m_firehoseOem; // Explicit OEM attribute; never inferred from device data
+    char* ConfigXML; // used for --xml=firehose_config.xml
+    char* port_name;
+    SIZE_T SectorSizeInBytes = 512; // fh.attrs.SECTOR_SIZE_IN_BYTES updated on every RawProgram.xml
+diff --git a/src/service/ImageManagementServiceHandler.cpp b/src/service/ImageManagementServiceHandler.cpp
+index 61365c5..786cb38 100644
+--- a/src/service/ImageManagementServiceHandler.cpp
++++ b/src/service/ImageManagementServiceHandler.cpp
+@@ -608,6 +608,11 @@ void ImageManagementServiceHandler::
+             pImageTransfer->firehoseSetSlot(options.slot);
+          }
+          // ZLP aware host
++         if(options.__isset.firehoseOem)
++         {
++            pImageTransfer->firehoseSetOem(options.firehoseOem);
++         }
++
+          if(options.__isset.zlpAwareHost)
+          {
+             pImageTransfer->firehoseSetZlpAwareHost(options.zlpAwareHost ? Function::ImageTransfer::ZLP_AWARE_HOST_ENABLE
+@@ -715,6 +720,11 @@ QC::ErrorCode::type ImageManagementServiceHandler::erasePartition(const QC::Down
+             pImageTransfer->firehoseSetSlot(options.slot);
+          }
+          // ZLP aware host
++         if(options.__isset.firehoseOem)
++         {
++            pImageTransfer->firehoseSetOem(options.firehoseOem);
++         }
++
+          if(options.__isset.zlpAwareHost)
+          {
+             pImageTransfer->firehoseSetZlpAwareHost(options.zlpAwareHost ? Function::ImageTransfer::ZLP_AWARE_HOST_ENABLE
+@@ -980,6 +990,11 @@ ImageManagementServiceHandler::downloadBuild(const std::string& buildPath, const
+          }
+ 
+          // ZLP aware host
++         if(options.__isset.firehoseOem)
++         {
++            pImageTransfer->firehoseSetOem(options.firehoseOem);
++         }
++
+          if(options.__isset.zlpAwareHost)
+          {
+             pImageTransfer->firehoseSetZlpAwareHost(options.zlpAwareHost ? Function::ImageTransfer::ZLP_AWARE_HOST_ENABLE
+@@ -1274,7 +1289,7 @@ QC::ErrorCode::type ImageManagementServiceHandler::setDdrStorePath(const std::st
+ //
+ /// Resets device and wait until device is re-enumerated or timeout
+ // ----------------------------------------------------------------------------
+-QC::ErrorCode::type ImageManagementServiceHandler::resetDevice(const int32_t timeout, bool skipSahara)
++QC::ErrorCode::type ImageManagementServiceHandler::resetDevice(const int32_t timeout, bool skipSahara, const std::string& firehoseOem)
+ {
+    DEVICE_RPC_TRY(PARAMETER(timeout))
+    {
+@@ -1321,6 +1336,7 @@ QC::ErrorCode::type ImageManagementServiceHandler::resetDevice(const int32_t tim
+             TOOLS_ASSUMING(pImageTransfer->subscribe(this, &ImageManagementServiceHandler::onImageTransferEvent));
+             try
+             {
++               pImageTransfer->firehoseSetOem(firehoseOem);
+                pImageTransfer->firehoseReset();
+             }
+             IMGMGMT_CATCH(pImageTransfer->unsubscribe(this, &ImageManagementServiceHandler::onImageTransferEvent););
+@@ -1456,6 +1472,11 @@ void ImageManagementServiceHandler::
+          }
+ 
+          // ZLP aware host
++         if(options.__isset.firehoseOem)
++         {
++            pImageTransfer->firehoseSetOem(options.firehoseOem);
++         }
++
+          if(options.__isset.zlpAwareHost)
+          {
+             pImageTransfer->firehoseSetZlpAwareHost(options.zlpAwareHost ? Function::ImageTransfer::ZLP_AWARE_HOST_ENABLE
+diff --git a/src/service/ImageManagementServiceHandler.h b/src/service/ImageManagementServiceHandler.h
+index c94b147..206138e 100644
+--- a/src/service/ImageManagementServiceHandler.h
++++ b/src/service/ImageManagementServiceHandler.h
+@@ -48,7 +48,7 @@ public:
+    void getDeviceInfo(QC::EdlDeviceInfo& edlDeviceInfo);
+    QC::ErrorCode::type downloadBuild(const std::string& buildPath, const QC::DownloadBuildOptions& options);
+    QC::ErrorCode::type setDdrStorePath(const std::string& path);
+-   QC::ErrorCode::type resetDevice(const int32_t timeout, bool skipSahara);
++   QC::ErrorCode::type resetDevice(const int32_t timeout, bool skipSahara, const std::string& firehoseOem = "");
+    QC::ErrorCode::type erasePartition(const QC::DownloadBuildOptions& options);
+ 
+    void initPartitionTable(std::vector<QC::PartitionInfo>& _return, const QC::DownloadBuildOptions& options);
+diff --git a/src/service/ImageManagementServiceTypes.cpp b/src/service/ImageManagementServiceTypes.cpp
+index c80757a..b9bdc38 100644
+--- a/src/service/ImageManagementServiceTypes.cpp
++++ b/src/service/ImageManagementServiceTypes.cpp
+@@ -161,6 +161,12 @@ void DownloadBuildOptions::__set_downloadRxTimeoutInMs(const int32_t val)
+    this->downloadRxTimeoutInMs = val;
+    __isset.downloadRxTimeoutInMs = true;
+ }
++void DownloadBuildOptions::__set_firehoseOem(const std::string& val)
++{
++   this->firehoseOem = val;
++   __isset.firehoseOem = true;
++}
++
+ void DownloadBuildOptions::__set_zlpAwareHost(const bool val)
+ {
+    this->zlpAwareHost = val;
+diff --git a/src/service/UtilityServiceHandler.cpp b/src/service/UtilityServiceHandler.cpp
+index c4abd91..f4e9599 100644
+--- a/src/service/UtilityServiceHandler.cpp
++++ b/src/service/UtilityServiceHandler.cpp
+@@ -118,6 +118,11 @@ void UtilityServiceHandler::offlineFirehoseProcess(
+          pImageTransfer->firehoseSetActivePartition(options.activePartition);
+       }
+       // ZLP aware host
++      if(options.__isset.firehoseOem)
++      {
++         pImageTransfer->firehoseSetOem(options.firehoseOem);
++      }
++
+       if(options.__isset.zlpAwareHost)
+       {
+          pImageTransfer->firehoseSetZlpAwareHost(options.zlpAwareHost ? Function::ImageTransfer::ZLP_AWARE_HOST_ENABLE

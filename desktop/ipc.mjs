@@ -12,7 +12,7 @@ import { WindowsDriverService } from "./core/windows-driver-service.mjs";
 import { WindowsUsbDiagnosticsService } from "./core/windows-usb-diagnostics.mjs";
 import { closeAllNotifications, closeNotification, forgetNotification, showTrackedNotification } from "./core/notification-lifecycle.mjs";
 import { requireSerial } from "./core/validators.mjs";
-import { openUbuntuTerminal } from "./core/linux-terminal.mjs";
+import { inspectModuleZip } from "./core/adb-modules-service.mjs";
 
 const desktopNotifications = new Map();
 
@@ -21,27 +21,16 @@ export function closeAllDesktopNotifications() {
 }
 
 const DRIVER_PATHS = Object.freeze({
-  win32: {
-    "qcom-userspace": "drivers/windows/qcom_usb_userspace_drivers_x64.exe",
-    qdloader: "drivers/windows/QDLoader HS-USB Driver_64bit_Setup.exe",
-    "google-usb": "drivers/windows/usb_driver_r13-windows.zip",
-  },
-  linux: {
-    "qualcomm-userspace": "drivers/linux/qualcomm-userspace-driver_1.00.1.8_linux-anycpu/qualcomm-userspace-driver_1.00.1.8_linux-anycpu.deb",
-  },
+  oplus: "drivers/windows/OPLUS-Driver-3.2.1.exe",
 });
 
-function resolveDriverPath(toolRoot, driverId, platform = process.platform) {
-  const relative = DRIVER_PATHS[platform]?.[driverId];
+function resolveDriverPath(toolRoot, driverId) {
+  const relative = DRIVER_PATHS[driverId];
   if (!relative) throw new Error(`当前平台不支持该驱动：${driverId}`);
   const resolved = path.resolve(toolRoot, relative);
   const relativeToRoot = path.relative(path.resolve(toolRoot), resolved);
   if (relativeToRoot.startsWith("..") || path.isAbsolute(relativeToRoot)) throw new Error("驱动路径越界");
   return resolved;
-}
-
-function quoteShellPath(value) {
-  return `'${String(value).replaceAll("'", `'\\''`)}'`;
 }
 
 function publicError(error) {
@@ -67,6 +56,7 @@ function publicError(error) {
     stderr: error?.stderr ?? "",
     exitCode: error?.exitCode ?? null,
     timedOut: Boolean(error?.timedOut),
+    sessionEnded: Boolean(error?.sessionEnded),
     modelCode: error?.modelCode ?? null,
     backupCleanup: backupCleanupStatus ? { status: backupCleanupStatus } : null,
     facts,
@@ -172,7 +162,7 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
     return { cleared: true };
   });
   register(ipcMain, "system:drivers-status", async () => {
-    const entries = Object.entries(DRIVER_PATHS[process.platform] || {});
+    const entries = Object.entries(DRIVER_PATHS);
     return Promise.all(entries.map(async ([id]) => {
       const driverPath = resolveDriverPath(registry.toolRoot, id);
       try {
@@ -187,23 +177,12 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   register(ipcMain, "system:open-driver", protectedOperation(async ({ id }) => {
     const driverPath = resolveDriverPath(registry.toolRoot, id);
     await access(driverPath);
-    if (process.platform === "linux") {
-      return { path: driverPath, command: `sudo apt install ${quoteShellPath(driverPath)}` };
-    }
     return runTracked(registry, {
       deviceKey: "system:drivers",
       type: "driver-install",
       title: `安装 ${id} 驱动`,
-    }, () => windowsDriverService.installDriverPackage(driverPath));
+    }, () => windowsDriverService.installOplusDriver(path.dirname(driverPath)));
   }));
-  register(ipcMain, "system:install-google-usb-driver", protectedOperation(async () => runTracked(registry, {
-    deviceKey: "system:drivers",
-    type: "driver-install",
-    title: "安装 Google USB Driver",
-  }, async () => {
-    const driverPath = resolveDriverPath(registry.toolRoot, "google-usb");
-    return windowsDriverService.installGoogleUsbDriver(driverPath);
-  })));
   register(ipcMain, "system:open-driver-path", protectedOperation(async ({ driverPath }) => {
     const resolved = path.resolve(String(driverPath || ""));
     if (!/\.(exe|msi|zip)$/i.test(resolved)) throw new Error("仅允许打开 .exe、.msi 或 .zip 驱动包");
@@ -223,10 +202,6 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
       title: `安装厂商驱动 ${path.basename(resolved)}`,
     }, () => windowsDriverService.installDriverPackage(resolved));
   }));
-  register(ipcMain, "system:open-terminal", async () => {
-    if (process.platform !== "linux") throw new Error("仅 Ubuntu 支持打开终端入口");
-    return openUbuntuTerminal();
-  });
   register(ipcMain, "system:tool-migration-plan", async ({ targetRoot }) => buildToolMigrationPlan({ sourceRoot: registry.toolRoot, targetRoot }));
   register(ipcMain, "system:migrate-tools", async ({ targetRoot, decisions }) => {
     if (registry.coordinator.list().length > 0) {
@@ -261,6 +236,7 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
     });
   });
   register(ipcMain, "tasks:list", () => registry.coordinator.list());
+  register(ipcMain, "tasks:cancel", ({ id }) => registry.coordinator.cancel(id));
   register(ipcMain, "association:begin", (payload) => registry.associations.begin(payload));
   register(ipcMain, "association:resolve", (payload) => registry.associations.resolve(payload));
   register(ipcMain, "association:cancel", ({ token }) => ({ canceled: registry.associations.cancel(token) }));
@@ -280,6 +256,25 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
     return { ...response, devices: await withWindowsUsbTopologies("adb", response.devices, Number(deadlineMs) - (Date.now() - startedAt)) };
   });
   register(ipcMain, "adb:info", async ({ serial }) => (await registry.adb()).getDeviceInfo(serial));
+  register(ipcMain, "adb:resources", async (payload) => (await registry.resources()).snapshot(payload));
+  register(ipcMain, "apps:list", async (payload) => (await registry.apps()).list(payload));
+  register(ipcMain, "apps:detail", async (payload) => (await registry.apps()).detail(payload));
+  register(ipcMain, "apps:act", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-apps-write", title: "应用管理",
+  }, async () => (await registry.apps()).act(payload))));
+  register(ipcMain, "files:list", async (payload) => (await registry.files()).list(payload));
+  register(ipcMain, "files:mkdir", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-write", title: "新建设备文件夹",
+  }, async () => (await registry.files()).mkdir(payload))));
+  register(ipcMain, "files:remove", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-write", title: "删除设备文件",
+  }, async () => (await registry.files()).remove(payload))));
+  register(ipcMain, "files:push", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-write", title: "传入手机", cancellable: true,
+  }, async context => (await registry.files()).push({ ...payload, ...context }))));
+  register(ipcMain, "files:pull", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-read", title: "传出到电脑", cancellable: true,
+  }, async context => (await registry.files()).pull({ ...payload, ...context }))));
   register(ipcMain, "adb:users", async ({ serial }) => (await registry.adb()).listUsers(serial));
   register(ipcMain, "adb:pair", protectedOperation(async (payload) => (await registry.adb()).pair(payload)));
   register(ipcMain, "adb:connect", protectedOperation(async (payload) => (await registry.adb()).connect(payload)));
@@ -309,6 +304,28 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   register(ipcMain, "adb:restart-server", protectedOperation(async (payload) => (await registry.adb()).restartServer(payload)));
 
   register(ipcMain, "apk:inspect", async (payload) => (await registry.apk()).inspect(payload));
+  register(ipcMain, "adb:screenshot", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-read", title: "保存设备截图",
+  }, async () => (await registry.capture()).screenshot(payload))));
+  register(ipcMain, "modules:check", protectedOperation(async (payload) => (await registry.modules()).check(payload)));
+  register(ipcMain, "modules:list", protectedOperation(async (payload) => (await registry.modules()).list(payload)));
+  register(ipcMain, "modules:inspect", async ({ zipPath }) => inspectModuleZip(zipPath));
+  register(ipcMain, "modules:act", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-modules-write", title: "修改设备模块",
+  }, async () => (await registry.modules()).act(payload))));
+  register(ipcMain, "modules:install", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-modules-write", title: "安装设备模块",
+  }, async () => (await registry.modules()).install(payload))));
+  register(ipcMain, "modules:open-manager", protectedOperation(async (payload) => (await registry.modules()).openManager(payload)));
+  register(ipcMain, "payload:prepare", async (payload) => runTracked(registry, {
+    deviceKey: "local:payload", type: "payload-read", title: "读取 Payload 来源",
+  }, async () => (await registry.payload()).prepare(payload)));
+  register(ipcMain, "payload:extract", async (payload) => runTracked(registry, {
+    deviceKey: "local:payload", type: "payload-extract", title: "提取 Payload 镜像",
+  }, async () => (await registry.payload()).extract(payload)));
+  register(ipcMain, "payload:status", async ({ requestId }) => (await registry.payload()).status(requestId));
+  register(ipcMain, "payload:cancel", async ({ requestId }) => (await registry.payload()).cancel(requestId));
+  register(ipcMain, "payload:release", async ({ token }) => (await registry.payload()).release(token));
 
   register(ipcMain, "fastboot:list", async (payload) => {
     const startedAt = Date.now();

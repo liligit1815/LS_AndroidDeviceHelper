@@ -2,6 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
+  // Desktop loads index.html through file://; root-relative assets point outside
+  // app.asar. Relative URLs also work for the hosted preview.
+  base: "./",
   build: {
     outDir: "dist/client",
   },

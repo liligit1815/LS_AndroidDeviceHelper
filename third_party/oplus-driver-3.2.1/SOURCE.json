@@ -1,0 +1,16 @@
+{
+  "name": "OPLUS Driver 3.2.1",
+  "file": "OPLUS-Driver-3.2.1.exe",
+  "providedAs": "通用驱动2.exe",
+  "providedDate": "2026-09-08",
+  "sha256": "cb88a39dae1111d6283cd7ab8f117315f9654d4d828c52d1c0995463897f11cb",
+  "signer": "Guangdong OPPO Mobile Telecommunications Corp., Ltd.",
+  "packaging": "Original signed installer; no driver INF or SYS modifications",
+  "capabilities": [
+    "ADB",
+    "Fastboot USB 18D1:D00D",
+    "Qualcomm 9008 COM USB 05C6:9008",
+    "MediaTek CDC/VCOM",
+    "USB network and modem drivers"
+  ]
+}

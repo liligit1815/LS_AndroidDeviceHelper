@@ -260,10 +260,13 @@ export class AdbService {
   async getDeviceInfo(serial) {
     const target = requireSerial(serial);
     const prefix = ["-s", target];
-    const [propsResult, batteryResult, ipResult] = await Promise.all([
+    const [propsResult, batteryResult, ipResult, kernel, screen, density] = await Promise.all([
       this.execute([...prefix, "shell", "getprop"], { timeoutMs: 15_000 }),
       this.execute([...prefix, "shell", "dumpsys", "battery"], { timeoutMs: 15_000 }).catch(() => ({ stdout: "" })),
       this.execute([...prefix, "shell", "ip", "-o", "-4", "addr", "show", "wlan0"], { timeoutMs: 15_000 }).catch(() => ({ stdout: "" })),
+      this.execute([...prefix, "shell", "uname", "-r"], { timeoutMs: 10_000 }).then(r=>({value:r.stdout.trim()||null,reason:r.stdout.trim()?null:"读取失败"})).catch(e=>({value:null,reason:/permission denied/i.test(`${e.message} ${e.stderr}`)?"无权限":"读取失败"})),
+      this.execute([...prefix, "shell", "wm", "size"], { timeoutMs: 10_000 }).then(r=>({value:r.stdout.match(/Override size:\s*(\d+x\d+)/)?.[1]||r.stdout.match(/Physical size:\s*(\d+x\d+)/)?.[1]||null,reason:"读取失败"})).catch(e=>({value:null,reason:/permission denied/i.test(`${e.message} ${e.stderr}`)?"无权限":"读取失败"})),
+      this.execute([...prefix, "shell", "wm", "density"], { timeoutMs: 10_000 }).then(r=>({value:r.stdout.match(/Override density:\s*(\d+)/)?.[1]||r.stdout.match(/Physical density:\s*(\d+)/)?.[1]||null,reason:"读取失败"})).catch(e=>({value:null,reason:/permission denied/i.test(`${e.message} ${e.stderr}`)?"无权限":"读取失败"})),
     ]);
     const props = parseGetprop(propsResult.stdout);
     const bootDevice = props["ro.boot.bootdevice"] ?? "";
@@ -289,6 +292,7 @@ export class AdbService {
       batteryLevel: parseBatteryLevel(batteryResult.stdout),
       ipAddress: ipMatch?.[1] ?? null,
       rawProperties: props,
+      extraInfo: {kernel,screen,density},
     };
   }
 
@@ -376,6 +380,7 @@ export class AdbService {
     const allowedTargets = new Map([
       ["system", []],
       ["fastboot", ["bootloader"]],
+      ["fastbootd", ["fastboot"]],
       ["edl", ["edl"]],
       ["recovery", ["recovery"]],
     ]);

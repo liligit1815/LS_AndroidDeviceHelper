@@ -2,27 +2,18 @@ import { access } from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
 
-const TOOL_PATHS = Object.freeze({
-  "win32-x64": {
-    adb: "win32-x64/platform-tools/adb.exe",
-    fastboot: "win32-x64/platform-tools/fastboot.exe",
-    scrcpy: "win32-x64/scrcpy/scrcpy.exe",
-    qil: "win32-x64/qil/qil.exe",
-  },
-  "linux-x64": {
-    adb: "linux-x64/platform-tools/adb",
-    fastboot: "linux-x64/platform-tools/fastboot",
-    scrcpy: "linux-x64/scrcpy/scrcpy",
-    qil: "linux-x64/qil/qil",
-  },
+const WINDOWS_TOOLS = Object.freeze({
+  adb: "win32-x64/platform-tools/adb.exe",
+  fastboot: "win32-x64/platform-tools/fastboot.exe",
+  scrcpy: "win32-x64/scrcpy/scrcpy.exe",
+  qil: "win32-x64/qil/qil.exe",
+  payload: "win32-x64/payload-dumper/payload-dumper-go.exe",
 });
 
-export function platformKey(platform = process.platform, arch = process.arch) {
-  const key = `${platform}-${arch}`;
-  if (!TOOL_PATHS[key]) {
-    throw new Error(`不支持的平台：${platform}/${arch}。V1 仅支持 Windows 11 x64 与 Ubuntu 22.04+ x64。`);
+function assertWindowsTarget({ platform = process.platform, arch = process.arch } = {}) {
+  if (platform !== "win32" || arch !== "x64") {
+    throw new Error(`不支持的平台：${platform}/${arch}。仅支持 Windows 11 x64。`);
   }
-  return key;
 }
 
 export function defaultToolRoot({ isPackaged = false, appPath = process.cwd(), execPath = process.execPath } = {}) {
@@ -33,8 +24,8 @@ export function defaultToolRoot({ isPackaged = false, appPath = process.cwd(), e
 }
 
 export function resolveToolPath(name, options = {}) {
-  const key = platformKey(options.platform, options.arch);
-  const relativePath = TOOL_PATHS[key][name];
+  assertWindowsTarget(options);
+  const relativePath = WINDOWS_TOOLS[name];
   if (!relativePath) throw new Error(`未知工具：${name}`);
   const root = path.resolve(options.toolRoot ?? defaultToolRoot(options));
   const resolved = path.resolve(root, relativePath);
@@ -47,9 +38,8 @@ export function resolveToolPath(name, options = {}) {
 
 export async function assertToolAvailable(name, options = {}) {
   const executable = resolveToolPath(name, options);
-  const mode = (options.platform ?? process.platform) === "win32" ? constants.F_OK : constants.X_OK;
   try {
-    await access(executable, mode);
+    await access(executable, constants.F_OK);
   } catch {
     const error = new Error(`内置工具不可用：${name}`);
     error.code = "TOOL_NOT_AVAILABLE";
@@ -58,8 +48,4 @@ export async function assertToolAvailable(name, options = {}) {
     throw error;
   }
   return executable;
-}
-
-export function toolLayout(platform = process.platform, arch = process.arch) {
-  return { ...TOOL_PATHS[platformKey(platform, arch)] };
 }

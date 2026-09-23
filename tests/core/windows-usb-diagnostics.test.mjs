@@ -6,6 +6,21 @@ test("Google USB r13 compatibility is derived from the bundled INF hardware IDs"
   assert.equal(isGoogleUsbR13Compatible("USB\\VID_18D1&PID_4EE2&MI_01\\ABC"), true);
   assert.equal(isGoogleUsbR13Compatible("USB\\VID_19D2&PID_1352\\NX809J"), false);
   assert.equal(isGoogleUsbR13Compatible("USB\\VID_05C6&PID_9008\\EDL"), false);
+  assert.equal(isGoogleUsbR13Compatible("USB\\VID_18D1&PID_D00D\\FASTBOOT"), false);
+  assert.equal(isGoogleUsbR13Compatible("USB\\VID_18D1&PID_4EE20\\OTHER"), false);
+  assert.equal(isGoogleUsbR13Compatible("USB\\VID_18D1&PID_4EE0&MI_01\\OTHER"), false);
+});
+
+test("Windows 11 Fastboot without a driver is recognized from D00D despite the generic Android name", () => {
+  const [device] = parseWindowsUsbDevices(JSON.stringify({
+    FriendlyName: "Android", InstanceId: "USB\\VID_18D1&PID_D00D\\TEST-SERIAL",
+    Class: null, Status: "Error", Problem: 28,
+  }));
+  assert.equal(device.mode, "fastboot");
+  assert.equal(device.driverAvailable, false);
+  assert.equal(device.problem, 28);
+  assert.equal(device.googleDriverCompatible, false);
+  assert.equal(device.recommendation, "install-qcom-userspace-driver");
 });
 
 test("Windows USB diagnostics distinguishes working vendor drivers and missing driver recommendations", () => {

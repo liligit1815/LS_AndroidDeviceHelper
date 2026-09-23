@@ -151,7 +151,7 @@ if (!hasSingleInstanceLock) {
 }
 
 app.on("window-all-closed", () => {
-  // Windows/Linux remain available in the tray until the user explicitly exits.
+  // Windows remains available in the tray until the user explicitly exits.
 });
 
 app.on("before-quit", (event) => {

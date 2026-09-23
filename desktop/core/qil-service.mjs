@@ -14,7 +14,6 @@ import { requireBoundedTimeout, requireReadableDirectory, requireReadableFile } 
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "", allowBooleanAttributes: true });
 const TOOLBOX_DEFAULT_EXCLUSIONS = new Set(["userdata", "last_parti", "mindowsesp", "mindowswin", "mindowsdat"]);
-const QIL_WSL_ZLP_COMMANDS = new Set(["--flash-build", "--send-xml", "--send-image", "--read-images", "--get-flash-info", "--erase-partitions"]);
 
 export async function loadSupportedModels(catalogPath) {
   const contents = await readFile(catalogPath, "utf8");
@@ -23,6 +22,14 @@ export async function loadSupportedModels(catalogPath) {
     throw new Error("9008 支持机型目录必须包含 35 个条目");
   }
   return parsed.models;
+}
+
+// This is a protocol compatibility setting from the model catalog, never a
+// substitute for matching the device's hardware facts or a client override.
+export function qilFirehoseOemArgs(value) {
+  if (value == null || value === "") return [];
+  if (value === "ZTE") return ["--firehose-oem=ZTE"];
+  throw new Error("机型配置包含不支持的 Firehose OEM 参数");
 }
 
 export function findSupportedModel(models, code) {
@@ -39,18 +46,7 @@ export function normalizeQilMemoryType(value) {
   throw error;
 }
 
-export function isWslRuntime({ platform = process.platform, release = os.release(), distroName = process.env.WSL_DISTRO_NAME } = {}) {
-  return platform === "linux" && (Boolean(String(distroName || "").trim()) || /microsoft|wsl/i.test(String(release || "")));
-}
-
-export function withQilHostCompatibility(args, { wsl = isWslRuntime() } = {}) {
-  const values = Array.isArray(args) ? [...args] : [];
-  if (!wsl || values.includes("--zlp-aware-host=false") || !values.some((argument) => QIL_WSL_ZLP_COMMANDS.has(argument))) return values;
-  return [...values, "--zlp-aware-host=false"];
-}
-
 export function defaultQilLogDirectory({ platform = process.platform, env = process.env } = {}) {
-  if (platform === "linux") return "/var/tmp/QFS/QIL/Logs";
   if (platform === "win32" && String(env?.ProgramData || "").trim()) return path.join(String(env.ProgramData), "QFS", "QIL", "Logs");
   return null;
 }
@@ -64,6 +60,42 @@ export async function snapshotQilLogNames(logDirectory) {
     if (error?.code === "ENOENT") return new Set();
     throw error;
   }
+}
+
+export async function readQilFailureLogs(logDirectory, pid, before = new Set()) {
+  const processId = Number(pid);
+  if (!logDirectory || !Number.isSafeInteger(processId) || processId <= 0 || !(before instanceof Set)) return "";
+  const pidMarker = `_PID_${processId}_`;
+  const entries = await readdir(logDirectory, { withFileTypes: true }).catch(() => []);
+  const owned = entries.filter(entry => entry.isFile() && !before.has(entry.name)
+    && entry.name.startsWith("qil_") && entry.name.includes(pidMarker) && entry.name.toLowerCase().endsWith(".log"));
+  const logs = [];
+  let remaining = 64 * 1024;
+  for (const entry of owned.slice(0, 4)) {
+    if (remaining <= 0) break;
+    let file;
+    try {
+      file = await open(path.join(logDirectory, entry.name), "r");
+      const { size } = await file.stat();
+      const limit = Math.min(size, remaining);
+      const headLength = size > limit ? Math.floor(limit / 2) : limit;
+      const head = Buffer.alloc(headLength);
+      const first = await file.read(head, 0, head.length, 0);
+      let text = head.subarray(0, first.bytesRead).toString("utf8");
+      if (size > limit) {
+        const tail = Buffer.alloc(limit - headLength);
+        const last = await file.read(tail, 0, tail.length, size - tail.length);
+        text += `\n[中间日志已省略]\n${tail.subarray(0, last.bytesRead).toString("utf8")}`;
+      }
+      remaining -= limit;
+      if (text) logs.push(`${entry.name}\n${text}`);
+    } catch {
+      // Diagnostics must not replace the original device-operation error.
+    } finally {
+      await file?.close().catch(() => {});
+    }
+  }
+  return logs.join("\n\n");
 }
 
 export async function cleanupQilLogsForPid(logDirectory, pid, before = new Set()) {
@@ -127,7 +159,7 @@ export function parseQilDevices(output) {
   };
   const portFrom = (...values) => {
     for (const value of values) {
-      const match = String(value ?? "").match(/\bCOM\d+\b|\/dev\/[^\s,]+|\btty[A-Za-z0-9._-]+/i);
+      const match = String(value ?? "").match(/\bCOM\d+\b/i);
       if (match) return match[0];
     }
     return null;
@@ -227,15 +259,6 @@ export function parseQilDevices(output) {
         continue;
       }
     }
-    const singleLineProtocol = line.match(/^Protocol Type\s*:\s*([^\s]+)\s+---\s+(.+?)\s+EDL device found!!!/i);
-    if (singleLineProtocol) {
-      if (rawLines.length > 0 && (record.description || record.serialNumber || record.handle)) flush();
-      record.protocolType = singleLineProtocol[1];
-      record.description = singleLineProtocol[2].trim();
-      rawLines.push(line);
-      flush();
-      continue;
-    }
     const legacy = line.match(/(?:serial(?: number)?|device\s*id|device|port)\s*[:=]\s*([^\s,]+)/i);
     if (legacy) {
       if (rawLines.length > 0) flush();
@@ -252,6 +275,9 @@ export function parseQilDevices(output) {
 
 export function extractFirehoseFacts(output) {
   const text = String(output);
+  const lines = text.replace(/\x1B\[[0-9;]*m/g, "").split(/\r?\n/)
+    .map(line => line.replace(/^\s*(?:\[[^\]\r\n]*\]\s*)+/, "").trim());
+  const normalized = lines.join("\n");
   const pick = (...patterns) => {
     for (const pattern of patterns) {
       const match = text.match(pattern);
@@ -259,6 +285,57 @@ export function extractFirehoseFacts(output) {
     }
     return null;
   };
+  const positiveInteger = value => {
+    if (!/^(?:0x[0-9a-f]+|\d+)$/i.test(String(value ?? ""))) return null;
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number > 0 ? number : null;
+  };
+  const propertyHeader = lines.findIndex(line => /^PROPERTY\s*\|\s*VALUE$/i.test(line));
+  const lunHeader = lines.findIndex(line => /^INDEX\s*\|\s*TOTAL BLOCKS\s*\|\s*BLOCK SIZE\s*\|\s*PAGE SIZE$/i.test(line));
+  const properties = new Map();
+  if (propertyHeader >= 0) {
+    for (const line of lines.slice(propertyHeader + 1, lunHeader < 0 ? undefined : lunHeader)) {
+      const match = line.match(/^([^|]+)\|\s*([^|]*)$/);
+      if (!match) continue;
+      const key = match[1].trim().toLowerCase();
+      const value = match[2].trim();
+      properties.set(key, properties.has(key) && properties.get(key) !== value ? null : value);
+    }
+  }
+  const tableStorage = properties.get("memory type");
+  const tableLuns = positiveInteger(properties.get("no. physical partitions"));
+  const legacySector = positiveInteger(normalized.match(/^sector\s*size(?:\s*in\s*bytes)?\s*[:=]\s*(\S+)$/im)?.[1]);
+  const legacyLuns = positiveInteger(normalized.match(/^(?:(?:No\.\s*)?Physical\s*Partitions|(?:number|num)\s*(?:of\s*)?(?:luns?|physical partitions))\s*[:=]\s*(\S+)$/im)?.[1]);
+  // QIL prints the requested Memory Type before contacting the device. Its
+  // PROPERTY table contains the returned value; never fall back to that echo.
+  const hasHostOptions = /Qualcomm Image Loader|^Target Device:|^Device programmer:|^Starting device discovery|^Retrieving flash information|^Reset After Download:/im.test(normalized);
+  const legacyFacts = propertyHeader < 0 && !hasHostOptions && [512, 4096].includes(legacySector) && legacyLuns !== null;
+  const legacyStorage = legacyFacts ? normalized.match(/^(?:memory\s*type|storage)\s*[:=]\s*(UFS|eMMC)\s*$/im)?.[1] : null;
+  const storage = propertyHeader >= 0 ? tableStorage : legacyStorage;
+  const storageType = /^(?:UFS|eMMC)$/i.test(storage ?? "") ? (/^UFS$/i.test(storage) ? "UFS" : "eMMC") : null;
+  const numLuns = propertyHeader >= 0 ? tableLuns : legacyFacts ? legacyLuns : null;
+  let sectorSize = legacyFacts ? legacySector : null;
+  if (lunHeader >= 0) {
+    const blockSizes = [];
+    let invalid = false;
+    for (const line of lines.slice(lunHeader + 1)) {
+      if (/^-+$/.test(line)) {
+        if (blockSizes.length > 0 || invalid) break;
+        continue;
+      }
+      if (!line && blockSizes.length === 0) continue;
+      const row = line.split("|").map(cell => cell.trim());
+      if (row.length !== 4 || !/^\d+$/.test(row[0]) || Number(row[0]) !== blockSizes.length) {
+        invalid = true;
+        break;
+      }
+      const size = positiveInteger(row[2]);
+      if (![512, 4096].includes(size)) invalid = true;
+      blockSizes.push(size);
+    }
+    sectorSize = !invalid && numLuns !== null && blockSizes.length === numLuns
+      && blockSizes.every(size => size === blockSizes[0]) ? blockSizes[0] : null;
+  }
   return {
     hwid: pick(/\bHWID\s*[:=]\s*([^\s,]+)/i, /hardware id\s*[:=]\s*([^\r\n]+)/i),
     chipId: pick(
@@ -267,9 +344,9 @@ export function extractFirehoseFacts(output) {
       /\bmsm\s*hw\s*id\s*[:=]\s*([^\s,]+)/i,
     ),
     boardId: pick(/\bboard\s*id\s*[:=]\s*([^\s,]+)/i),
-    storageType: pick(/\bmemory\s*type\s*[:=]\s*(UFS|eMMC)/i, /\bstorage\s*[:=]\s*(UFS|eMMC)/i),
-    sectorSize: Number(pick(/\bsector\s*size(?:\s*in\s*bytes)?\s*[:=]\s*(\d+)/i)) || null,
-    numLuns: Number(pick(/\b(?:No\.\s*)?Physical\s*Partitions\s*[:=]\s*(\d+)/i, /\b(?:number|num)\s*(?:of\s*)?(?:luns?|physical partitions)\s*[:=]\s*(\d+)/i)) || null,
+    storageType,
+    sectorSize,
+    numLuns,
     raw: text,
   };
 }
@@ -280,6 +357,11 @@ export function isProgrammerRejectedByTarget(error) {
     .join("\n");
   return /Specified device programmer file:[\s\S]{0,1024}?is invalid\.[\s\S]{0,1024}?Sahara reset signal was received from the target device/i.test(text)
     || /Device has entered an invalid EDL state due to the download of incorrect images/i.test(text);
+}
+
+export function isVendorToolRejectedByTarget(error) {
+  return [error?.message, error?.stdout, error?.stderr, error?.output]
+    .some(value => /\bERROR:\s*Tool doesn't come from ZTE\./i.test(String(value ?? "")));
 }
 
 function readUInt64LE(buffer, offset) {
@@ -1407,7 +1489,7 @@ export function createFirehoseEraseXml(partitions) {
 }
 
 export class QilService {
-  constructor({ executable, toolRoot, catalogPath, programmerCandidatesPath = null, coordinator, runner = runCommand, backupVerifier = verifyBackupPayloads, backupJournalPath = null, wslHost = null, logDirectory = defaultQilLogDirectory() } = {}) {
+  constructor({ executable, toolRoot, catalogPath, programmerCandidatesPath = null, coordinator, runner = runCommand, backupVerifier = verifyBackupPayloads, backupJournalPath = null, logDirectory = defaultQilLogDirectory() } = {}) {
     if (!executable || !toolRoot || !catalogPath || !coordinator) throw new Error("QIL 服务初始化参数不完整");
     this.executable = executable;
     this.toolRoot = path.resolve(toolRoot);
@@ -1415,7 +1497,6 @@ export class QilService {
     this.programmerCandidatesPath = path.resolve(programmerCandidatesPath || path.join(path.dirname(this.catalogPath), "programmer-candidates.json"));
     this.coordinator = coordinator;
     this.runner = runner;
-    this.wslHost = wslHost == null ? runner === runCommand && isWslRuntime() : Boolean(wslHost);
     this.logDirectory = logDirectory ? path.resolve(logDirectory) : null;
     this.backupVerifier = backupVerifier;
     this.backupJournalPath = backupJournalPath ? path.resolve(backupJournalPath) : null;
@@ -1518,7 +1599,6 @@ export class QilService {
   }
 
   async execute(args, options = {}) {
-    const libraryDirectory = path.join(path.dirname(this.executable), "lib");
     const runtimeDirectory = await mkdtemp(path.join(os.tmpdir(), "lsadh-qil-run-"));
     const runtimeEnv = {
       ...options.env,
@@ -1526,17 +1606,12 @@ export class QilService {
       TMP: runtimeDirectory,
       TEMP: runtimeDirectory,
     };
-    if (process.platform === "linux") {
-      runtimeEnv.LD_LIBRARY_PATH = [libraryDirectory, options.env?.LD_LIBRARY_PATH, process.env.LD_LIBRARY_PATH]
-        .filter(Boolean)
-        .join(path.delimiter);
-    }
     const existingLogs = await snapshotQilLogNames(this.logDirectory);
     let qilPid = null;
     let result;
     let operationError = null;
     try {
-      result = await this.runner(this.executable, withQilHostCompatibility(args, { wsl: this.wslHost }), {
+      result = await this.runner(this.executable, args, {
         ...options,
         cwd: runtimeDirectory,
         env: runtimeEnv,
@@ -1547,6 +1622,10 @@ export class QilService {
     } finally {
       await rm(runtimeDirectory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     }
+    if (operationError) {
+      const diagnostic = await readQilFailureLogs(this.logDirectory, qilPid, existingLogs);
+      if (diagnostic) operationError.output = [operationError.output, `QIL 诊断日志（节选）：\n${diagnostic}`].filter(Boolean).join("\n\n");
+    }
     const logCleanup = await cleanupQilLogsForPid(this.logDirectory, qilPid, existingLogs);
     if (operationError) {
       operationError.qilLogCleanup = logCleanup;
@@ -1555,7 +1634,7 @@ export class QilService {
     return { ...result, qilLogCleanup: logCleanup };
   }
 
-  async readPrograms({ deviceId, memoryType, programmerPath, programs, buildDirectory, outputDirectory, timeoutMs }) {
+  async readPrograms({ deviceId, memoryType, programmerPath, firehoseOem, programs, buildDirectory, outputDirectory, timeoutMs }) {
     if (!Array.isArray(programs) || programs.length === 0) return [];
     const xmlFiles = readProgramFilesByLun(programs);
     for (const xml of xmlFiles) await writeFile(path.join(buildDirectory, xml.filename), xml.contents, "utf8");
@@ -1566,6 +1645,7 @@ export class QilService {
       `--memory-type=${normalizeQilMemoryType(memoryType)}`,
       `--read-image-path=${outputDirectory}`,
       `--device-programmer=${programmerPath}`,
+      ...qilFirehoseOemArgs(firehoseOem),
       `--raw-program=${xmlFiles.map((xml) => xml.filename).join(";")}`,
       "--skip-sahara",
       "--reset=false",
@@ -1615,6 +1695,7 @@ export class QilService {
       `--device=${String(deviceId)}`,
       `--memory-type=${normalizeQilMemoryType(model.storage)}`,
       `--device-programmer=${programmer.path}`,
+      ...qilFirehoseOemArgs(model.firehoseOem),
       "--reset=false",
       "--verbose",
     ];
@@ -1622,12 +1703,24 @@ export class QilService {
     try {
       result = await this.execute(args, { timeoutMs: 120_000 });
     } catch (error) {
-      if (isProgrammerRejectedByTarget(error)) {
+      if (isVendorToolRejectedByTarget(error)) {
+        error.code = "EDL_VENDOR_TOOL_REJECTED";
+        error.message = "设备在 Firehose 阶段拒绝当前工具，未完成硬件校验，也未开放分区读写。需要使用支持该机型厂商校验的通信方案。设备返回：ERROR: Tool doesn't come from ZTE.";
+        error.sessionEnded = true;
+        error.modelCode = model.code;
+        error.facts = { edlChipId: discoveryFacts?.edlChipId ?? discoveryFacts?.chipId ?? null };
+      } else if (isProgrammerRejectedByTarget(error)) {
         const originalMessage = String(error.message || "QIL 未提供详细原因").trim();
         error.code = "EDL_PROGRAMMER_REJECTED_BY_TARGET";
         error.message = `Programmer 与目标硬件不兼容或文件无效，目标设备已在 Sahara 阶段拒绝并复位协议。QIL 1.2.4 无法在此状态下继续进入 Firehose；本次任务已结束，禁止任何读写，请手动长按电源键重启。原始错误：${originalMessage}`;
+        error.sessionEnded = true;
         error.modelCode = model.code;
         error.facts = { edlChipId: discoveryFacts?.edlChipId ?? discoveryFacts?.chipId ?? null };
+      } else if (error.code === "COMMAND_TIMEOUT" || error.timedOut) {
+        error.code = "EDL_PROBE_TIMEOUT";
+        error.message = "9008 通信校验超时（120 秒），未完成 Sahara / Firehose 握手及硬件核对。设备端口已识别，但尚未取得读写授权。请查看任务详情中的诊断日志；重新尝试前请让手机退出并重新进入 9008。";
+        error.sessionEnded = true;
+        error.modelCode = model.code;
       }
       throw error;
     }
@@ -1641,14 +1734,28 @@ export class QilService {
     };
     const verification = verifyFirehoseFacts(model, facts, { discoveryVerification });
     if (!verification.matched) {
-      const error = new Error(`${verification.reasons.join("；")}。已禁止任何读写，请手动长按电源键重启。`);
+      const message = verification.ruleConfigured
+        ? `${verification.reasons.join("；")}。已禁止任何读写，请手动长按电源键重启。`
+        : `9008 通信已完成，但 ${model.code} 的硬件匹配规则尚待确认，暂未开放分区读写。${verification.reasons.join("；")}。设备返回信息已保存在任务详情中。`;
+      const error = new Error(message);
       error.code = verification.ruleConfigured ? "FIREHOSE_HARDWARE_MISMATCH" : "FIREHOSE_HARDWARE_RULE_MISSING";
       error.modelCode = model.code;
       error.facts = facts;
+      error.stdout = result.stdout ?? "";
+      error.stderr = result.stderr ?? "";
+      throw error;
+    }
+    if (!Number.isInteger(facts.numLuns) || facts.numLuns < 1 || facts.numLuns > 32 || ![512, 4096].includes(facts.sectorSize)) {
+      const error = new Error("设备未返回完整且一致的存储信息，硬件校验尚未完成，暂未开放分区读写。请查看任务详情中的设备返回信息。");
+      error.code = "FIREHOSE_STORAGE_GEOMETRY_MISSING";
+      error.modelCode = model.code;
+      error.facts = facts;
+      error.stdout = result.stdout ?? "";
+      error.stderr = result.stderr ?? "";
       throw error;
     }
     const token = createHash("sha256").update(`${randomUUID()}|${deviceId}|${model.code}|${facts.hwid}|${facts.chipId}|${facts.edlChipId}`).digest("hex");
-    this.verificationTokens.set(token, { deviceId: String(deviceId), modelCode: model.code, createdAt: Date.now(), programmerPath: programmer.path, programmerSource: programmer.source, facts });
+    this.verificationTokens.set(token, { deviceId: String(deviceId), modelCode: model.code, createdAt: Date.now(), programmerPath: programmer.path, programmerSource: programmer.source, firehoseOem: model.firehoseOem, facts });
     return { deviceId: String(deviceId), token, model, programmer: { source: programmer.source, verified: programmer.verified }, discoveryVerification, hardwareVerification: verification, facts };
   }
 
@@ -1708,6 +1815,7 @@ export class QilService {
         `--memory-type=${normalizeQilMemoryType(model.storage)}`,
         `--read-image-path=${outputDirectory}`,
         `--device-programmer=${verification.programmerPath}`,
+        ...qilFirehoseOemArgs(verification.firehoseOem),
         `--raw-program=${rawprogramFiles.join(";")}`,
         "--skip-sahara",
         "--reset=false",
@@ -1733,7 +1841,7 @@ export class QilService {
           sectors: Math.min(partition.sectors, Math.ceil(12288 / partition.sectorSize)),
           sectorSize: partition.sectorSize,
         }));
-        await this.readPrograms({ deviceId, memoryType: model.storage, programmerPath: verification.programmerPath, programs: geometryPrograms, buildDirectory, outputDirectory, timeoutMs: 10 * 60_000 });
+        await this.readPrograms({ deviceId, memoryType: model.storage, programmerPath: verification.programmerPath, firehoseOem: verification.firehoseOem, programs: geometryPrograms, buildDirectory, outputDirectory, timeoutMs: 10 * 60_000 });
         for (let index = 0; index < superCandidates.length; index += 1) {
           const partition = superCandidates[index];
           try {
@@ -1758,7 +1866,7 @@ export class QilService {
         });
         const oversized = metadataPrograms.find((program) => program.sectors > program.partition.sectors);
         if (oversized) throw new Error(`${oversized.partition.name} 分区不足以容纳声明的 dynamic super 元数据`);
-        await this.readPrograms({ deviceId, memoryType: model.storage, programmerPath: verification.programmerPath, programs: metadataPrograms, buildDirectory, outputDirectory, timeoutMs: 10 * 60_000 });
+        await this.readPrograms({ deviceId, memoryType: model.storage, programmerPath: verification.programmerPath, firehoseOem: verification.firehoseOem, programs: metadataPrograms, buildDirectory, outputDirectory, timeoutMs: 10 * 60_000 });
         const logicalById = new Map();
         for (const program of metadataPrograms) {
           try {
@@ -1865,6 +1973,7 @@ export class QilService {
           `--build=${stagingDirectory}`,
           `--memory-type=${normalizeQilMemoryType(inspection.storageType)}`,
           `--device-programmer=${verification.programmerPath}`,
+        ...qilFirehoseOemArgs(verification.firehoseOem),
           `--raw-program=${rawProgramPaths.join(";")}`,
           "--skip-sahara",
           "--reset=false",
@@ -1875,6 +1984,7 @@ export class QilService {
           `--device=${String(payload.deviceId)}`,
           `--memory-type=${normalizeQilMemoryType(inspection.storageType)}`,
           `--device-programmer=${verification.programmerPath}`,
+        ...qilFirehoseOemArgs(verification.firehoseOem),
           `--image-path=${inspection.image.path}`,
           `--lun=${inspection.partition.lun}`,
           `--start-sector=${inspection.partition.startSector}`,
@@ -1912,6 +2022,7 @@ export class QilService {
         `--device=${String(deviceId)}`,
         `--memory-type=${normalizeQilMemoryType(model.storage)}`,
         `--device-programmer=${verification.programmerPath}`,
+        ...qilFirehoseOemArgs(verification.firehoseOem),
         `--xml-path=${eraseXmlPath}`,
         "--skip-sahara",
         "--reset=false",
@@ -1924,13 +2035,14 @@ export class QilService {
         `--device=${String(deviceId)}`,
         `--memory-type=${normalizeQilMemoryType(model.storage)}`,
         `--device-programmer=${verification.programmerPath}`,
+        ...qilFirehoseOemArgs(verification.firehoseOem),
         `--image-path=${bcb.path}`,
         `--lun=${misc.lun}`,
         `--start-sector=${misc.startSector}`,
         "--skip-sahara",
         "--reset=false",
       ], { timeoutMs: 10 * 60_000 });
-      await this.execute(["--reset-device", `--device=${String(deviceId)}`], { timeoutMs: 120_000 });
+      await this.execute(["--reset-device", `--device=${String(deviceId)}`, ...qilFirehoseOemArgs(verification.firehoseOem)], { timeoutMs: 120_000 });
       return {
         status: "triggered",
         message: "已成功触发清除",
@@ -2021,7 +2133,7 @@ export class QilService {
     const readPrograms = [...physicalPrograms, ...logicalReadPrograms, ...gptPrograms];
     const finalPrograms = [...physicalPrograms, ...logicalFinalPrograms, ...gptPrograms];
     try {
-      await this.readPrograms({ deviceId, memoryType: model.storage, programmerPath: verification.programmerPath, programs: readPrograms, buildDirectory, outputDirectory: stagingDirectory, timeoutMs: 24 * 60 * 60_000 });
+      await this.readPrograms({ deviceId, memoryType: model.storage, programmerPath: verification.programmerPath, firehoseOem: verification.firehoseOem, programs: readPrograms, buildDirectory, outputDirectory: stagingDirectory, timeoutMs: 24 * 60 * 60_000 });
       const rawprogramFiles = readProgramFilesByLun(finalPrograms);
       for (const xml of rawprogramFiles) await writeFile(path.join(stagingDirectory, xml.filename), xml.contents, "utf8");
       for (const partition of selectedLogical) await materializeLogicalImage(partition, stagingDirectory);
@@ -2146,6 +2258,7 @@ export class QilService {
         `--build=${packageInfo.directory}`,
         `--memory-type=${normalizeQilMemoryType(model.storage)}`,
         `--device-programmer=${verification.programmerPath}`,
+        ...qilFirehoseOemArgs(verification.firehoseOem),
         `--raw-program=${packageInfo.rawprogramFiles.join(";")}`,
         ...(packageInfo.patchFiles.length > 0 ? [`--patch-program=${packageInfo.patchFiles.join(";")}`] : []),
         "--skip-sahara",

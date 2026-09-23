@@ -9,11 +9,13 @@ export class TaskConflictError extends Error {
 
 const SLOT_TASK_TYPES = new Set(["apk-install", "fastboot-flash", "edl-flash", "edl-backup", "mirror"]);
 const isFastbootTask = (type) => String(type).startsWith("fastboot-");
+const adbFileConflict = new Set(["adb-files-read", "adb-files-write", "adb-reboot", "apk-install", "adb-apps-write", "adb-modules-write"]);
 
 export class TaskCoordinator {
   constructor({ maxParallel = 5 } = {}) {
     this.maxParallel = maxParallel;
     this.tasks = new Map();
+    this.controllers = new Map();
     this.inflightRuns = new Map();
     this.pauseDepth = 0;
     this.acceptingTasks = true;
@@ -28,6 +30,12 @@ export class TaskCoordinator {
     if (!id || !deviceKey || !type) throw new Error("任务参数不完整");
     if (this.tasks.has(id)) throw new TaskConflictError("任务 ID 已存在", { id });
     const active = this.list();
+    if (type.startsWith("payload-") && active.some(task => task.type.startsWith("payload-"))) {
+      throw new TaskConflictError("当前固件任务尚未结束，请等待或取消后重试");
+    }
+    if (adbFileConflict.has(type) && active.some(task => task.deviceKey === deviceKey && adbFileConflict.has(task.type))) {
+      throw new TaskConflictError("当前设备已有文件、应用或重启任务，请等待结束后继续");
+    }
     if (type.startsWith("edl-") && active.some((task) => task.type.startsWith("edl-"))) {
       throw new TaskConflictError("9008 仅允许单台设备执行任务");
     }
@@ -67,11 +75,29 @@ export class TaskCoordinator {
     return this.pauseDepth;
   }
 
+  update(id, progress) {
+    const task = this.tasks.get(id);
+    if (task) task.progress = { ...progress };
+  }
+
+  cancel(id) {
+    const controller = this.controllers.get(id);
+    if (!controller) throw new Error('此任务不支持取消或已经结束');
+    controller.abort();
+    return { requested: true };
+  }
+
   run(definition, operation) {
     this.start(definition);
+    const controller = definition.cancellable ? new AbortController() : null;
+    if (controller) {
+      this.controllers.set(definition.id, controller);
+      this.tasks.get(definition.id).cancellable = true;
+    }
     const running = Promise.resolve()
-      .then(operation)
+      .then(() => operation({ signal: controller?.signal, onProgress: value => this.update(definition.id, value) }))
       .finally(() => {
+        this.controllers.delete(definition.id);
         this.finish(definition.id);
         this.inflightRuns.delete(definition.id);
       });

@@ -4,11 +4,10 @@ import { fileURLToPath } from "node:url";
 import { buildProgrammerCandidateMatrix } from "../desktop/core/programmer-metadata.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const workspaceRoot = path.resolve(projectRoot, "..");
 const catalogPath = path.join(projectRoot, "desktop/config/supported-models.json");
 const programmersRoot = path.join(projectRoot, "tool/programmers");
 const jsonPath = path.join(projectRoot, "desktop/config/programmer-candidates.json");
-const markdownPath = path.join(workspaceRoot, "docs/programmer-candidate-matrix.md");
+const markdownPath = path.join(projectRoot, "docs/programmer-candidate-matrix.md");
 
 const catalog = JSON.parse(await readFile(catalogPath, "utf8"));
 if (!Array.isArray(catalog.models) || catalog.models.length !== 35) throw new Error("支持机型目录必须包含 35 项");

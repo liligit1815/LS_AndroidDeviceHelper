@@ -1393,9 +1393,11 @@
         "boardIds": [],
         "hwids": [],
         "chipIds": [],
-        "edlChipIds": []
+        "edlChipIds": [
+          "0x046A"
+        ]
       },
-      "status": "legacy-programmer-verified-hardware-id-pending"
+      "status": "runtime-hardware-rule-configured"
     },
     {
       "code": "P636A01",

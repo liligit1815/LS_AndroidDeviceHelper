@@ -42,7 +42,7 @@ $ErrorActionPreference = 'Stop'
 $OutputEncoding = [System.Text.Encoding]::UTF8
 Get-CimInstance Win32_PnPEntity -Filter 'PNPDeviceID LIKE "USB%"' -ErrorAction Stop |
   Where-Object {
-    $_.PNPDeviceID -like 'USB\*' -and
+    $_.Present -ne $false -and $_.PNPDeviceID -like 'USB\*' -and
     $_.PNPDeviceID -notmatch '&MI_[0-9A-F]{2}\\' -and (
       $_.PNPDeviceID -match 'VID_(05C6|18D1|19D2|2C3F)' -or
       $_.Name -match 'Android|ADB|Fastboot|Bootloader|Qualcomm|QUSB|QHUSB|ZTE|Nubia|REDMAGIC|红魔|中兴'
@@ -143,7 +143,8 @@ export function windowsUsbTopologyPowerShellCommand(request = {}) {
 
 export function isGoogleUsbR13Compatible(instanceId) {
   const normalized = normalizeInstanceId(instanceId);
-  return GOOGLE_USB_R13_IDS.some((candidate) => normalized.startsWith(candidate));
+  const hardwareId = normalized.split("\\").slice(0, 2).join("\\");
+  return GOOGLE_USB_R13_IDS.includes(hardwareId);
 }
 
 export function parseWindowsUsbDevices(output) {
@@ -158,11 +159,12 @@ export function parseWindowsUsbDevices(output) {
     const problem = Number(entry.Problem ?? entry.problem ?? 0);
     const mode = /(?:PID_9008|QDLOADER|QUSB|QHUSB|9008)/i.test(`${instanceId} ${friendlyName}`)
       ? "edl"
-      : /FASTBOOT|BOOTLOADER/i.test(friendlyName)
+      : /FASTBOOT|BOOTLOADER/i.test(friendlyName) || (identity.vid === "18D1" && identity.pid === "D00D")
         ? "fastboot"
         : "adb";
     const driverAvailable = status.toUpperCase() === "OK" && (!Number.isFinite(problem) || problem === 0);
     const googleDriverCompatible = mode === "edl" ? null : isGoogleUsbR13Compatible(instanceId);
+    const qcomFastbootCompatible = identity.vid === "18D1" && identity.pid === "D00D";
     return {
       instanceId,
       usbSerial: identity.serial,
@@ -179,7 +181,7 @@ export function parseWindowsUsbDevices(output) {
       googleDriverCompatible,
       recommendation: driverAvailable
         ? googleDriverCompatible === false ? "vendor-driver-active" : "ready"
-        : mode === "edl" ? "install-qualcomm-driver" : googleDriverCompatible ? "install-google-driver" : "install-vendor-driver",
+        : mode === "edl" ? "install-qualcomm-driver" : qcomFastbootCompatible ? "install-qcom-userspace-driver" : googleDriverCompatible ? "install-google-driver" : "install-vendor-driver",
     };
   }).filter((entry) => entry.instanceId);
 }

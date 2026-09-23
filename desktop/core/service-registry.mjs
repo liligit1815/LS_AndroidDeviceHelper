@@ -1,6 +1,12 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AdbService } from "./adb-service.mjs";
+import { AdbFilesService } from "./adb-files-service.mjs";
+import { AdbResourcesService } from "./adb-resources-service.mjs";
+import { AdbAppsService } from "./adb-apps-service.mjs";
+import { AdbModulesService } from "./adb-modules-service.mjs";
+import { PayloadService } from "./payload-service.mjs";
+import { AdbCaptureService } from "./adb-capture-service.mjs";
 import { ApkService } from "./apk-service.mjs";
 import { FastbootService } from "./fastboot-service.mjs";
 import { DeviceAssociationService } from "./device-association-service.mjs";
@@ -24,6 +30,7 @@ export class ServiceRegistry {
   }
 
   async setToolRoot(toolRoot) {
+    await this.cache.get("payload")?.dispose();
     const adb = this.cache.get("adb");
     if (adb?.shutdown) await adb.shutdown();
     this.toolRoot = path.resolve(toolRoot);
@@ -43,6 +50,35 @@ export class ServiceRegistry {
   async apk() {
     if (!this.cache.has("apk")) this.cache.set("apk", new ApkService({ adbService: await this.adb() }));
     return this.cache.get("apk");
+  }
+
+  async files() {
+    if (!this.cache.has("files")) this.cache.set("files", new AdbFilesService({ adb: await this.adb() }));
+    return this.cache.get("files");
+  }
+
+  async resources() {
+    if (!this.cache.has("resources")) this.cache.set("resources", new AdbResourcesService({ adb: await this.adb() }));
+    return this.cache.get("resources");
+  }
+
+  async apps() {
+    if (!this.cache.has("apps")) this.cache.set("apps", new AdbAppsService({ adb: await this.adb(), apk: await this.apk() }));
+    return this.cache.get("apps");
+  }
+
+  async modules() {
+    if (!this.cache.has("modules")) this.cache.set("modules", new AdbModulesService({ adb: await this.adb(), apps: await this.apps() }));
+    return this.cache.get("modules");
+  }
+
+  async payload() {
+    if (!this.cache.has("payload")) this.cache.set("payload", new PayloadService({ executable: await this.executable("payload") }));
+    return this.cache.get("payload");
+  }
+  async capture() {
+    if (!this.cache.has("capture")) this.cache.set("capture", new AdbCaptureService({ adb: await this.adb() }));
+    return this.cache.get("capture");
   }
 
   async fastboot() {
@@ -70,7 +106,7 @@ export class ServiceRegistry {
   }
 
   async toolsStatus() {
-    const names = ["adb", "fastboot", "scrcpy", "qil"];
+    const names = ["adb", "fastboot", "scrcpy", "qil", "payload"];
     return Promise.all(names.map(async (name) => {
       try {
         const executable = await this.executable(name);
@@ -84,12 +120,14 @@ export class ServiceRegistry {
   async shutdown(options = {}) {
     this.coordinator.pauseNewTasks();
     try {
+      this.cache.get("payload")?.abortAll();
       const processes = await terminateAllCommands(options);
       const taskCleanup = processes.remaining.length === 0
         ? await this.coordinator.waitForRuns({ timeoutMs: options.taskCleanupMs ?? 30_000 })
         : { waited: 0, pending: this.coordinator.list().map((task) => task.id) };
       let adbCleanup = null;
       if (processes.remaining.length === 0 && taskCleanup.pending.length === 0) {
+        await this.cache.get("payload")?.dispose();
         const adb = this.cache.get("adb");
         if (adb?.shutdown) adbCleanup = await adb.shutdown();
         this.coordinator.finishAll();

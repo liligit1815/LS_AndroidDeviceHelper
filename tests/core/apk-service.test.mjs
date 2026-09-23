@@ -1,15 +1,15 @@
-import test from "node:test";
 import assert from "node:assert/strict";
 import { access, copyFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ApkService } from "../../desktop/core/apk-service.mjs";
+import { resourceTest } from "../helpers/resource-test.mjs";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(testDirectory, "..", "..");
-const magiskApk = path.resolve(projectDirectory, "..", "参考文件", "中兴家族工具箱1.2.8-beta2", "Magisk29.0.apk");
+const magiskApk = path.resolve(process.env.LSADH_MAGISK_APK || path.join(projectDirectory, "external/reference/中兴家族工具箱1.2.8-beta2/Magisk29.0.apk"));
 
-test("real modern APK exposes metadata, signature and a renderable adaptive/vector icon", async () => {
+resourceTest("real modern APK exposes metadata, signature and a renderable adaptive/vector icon", { resources: [magiskApk] }, async () => {
   const result = await new ApkService().inspectLocal(magiskApk);
   assert.equal(result.appName, "Magisk");
   assert.equal(result.packageName, "com.topjohnwu.magisk");
@@ -26,7 +26,7 @@ test("real modern APK exposes metadata, signature and a renderable adaptive/vect
   assert.doesNotMatch(svg, /<(?:script|foreignObject)\b/i);
 });
 
-test("installed APK comparison is bound to the requested device and user", async () => {
+resourceTest("installed APK comparison is bound to the requested device and user", { resources: [magiskApk] }, async () => {
   const calls = [];
   let pulledPath = null;
   const adbService = {

@@ -1,0 +1,11 @@
+{
+  "version": "1.2.4-lsadh.3",
+  "upstreamCommit": "319ded696d0fc934a5eebfcbf40659e4b5ed062d",
+  "binarySha256": "c5625be0b677579e36e78b58d8751b492ed501ea03055336f0d32d38e8c3fff7",
+  "patchFiles": {
+    "0001-firehose-oem-zte.patch": "4595c50a09fc27803994c7ee0418a604621367f6a6708886355c856cc8247bed",
+    "0002-windows-build.patch": "4456baecea756b0e5315682e29f9cf0543caa51d846741003222dc181f925a72",
+    "0003-zte-storage-response.patch": "73b56e111f6b807103acf3958852e379e2b25dfdc4b000a82f8feedc4d66ffb2",
+    "0004-zte-lun-geometry.patch": "da08379938c60307dd0dff81a68b74facf7c2e0008bb79be65f4587e52649633"
+  }
+}

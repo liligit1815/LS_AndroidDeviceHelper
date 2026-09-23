@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-09-23",
+  "description": "External build and integration-test inputs; not included in the source repository.",
+  "files": [
+    {
+      "path": "external/reference/platform-tools-latest-windows.zip",
+      "bytes": 8044989,
+      "sha256": "45f4d63113e895ebde0c90f194099a4676b6ac653bd28d54314a9e022bbc1a99"
+    },
+    {
+      "path": "external/reference/scrcpy-win64-v4.1.zip",
+      "bytes": 11305298,
+      "sha256": "5b12172b3264b2889f4583ee64752ce832e29bc8b1089dca81093459697165db"
+    },
+    {
+      "path": "external/reference/qil_1.2.4_windows_x64.zip",
+      "bytes": 1627320,
+      "sha256": "f7dc36b104df86ab82a9bf2f8cb4464f256669767ac7fb9765508cf5b04540e2"
+    },
+    {
+      "path": "third_party/oplus-driver-3.2.1/OPLUS-Driver-3.2.1.exe",
+      "bytes": 33791040,
+      "sha256": "cb88a39dae1111d6283cd7ab8f117315f9654d4d828c52d1c0995463897f11cb"
+    },
+    {
+      "path": "third_party/qil-1.2.4-lsadh.3/qil.exe",
+      "bytes": 3229184,
+      "sha256": "c5625be0b677579e36e78b58d8751b492ed501ea03055336f0d32d38e8c3fff7"
+    },
+    {
+      "path": "external/reference/中兴家族工具箱1.2.8-beta2/Magisk29.0.apk",
+      "bytes": 11801932,
+      "sha256": "99d40df1a68a05a5e78452a9cd4f2d753434d7622baeeb44ea14ae8238c1a9ca"
+    }
+  ]
+}

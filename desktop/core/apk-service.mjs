@@ -122,7 +122,7 @@ export class ApkService {
     };
   }
 
-  async inspectInstalled({ serial, packageName, user = 0 }) {
+  async inspectInstalled({ serial, packageName, user = 0, includeMetadata = false }) {
     if (!this.adbService) throw new Error("ADB 服务尚未初始化");
     const target = requireSerial(serial);
     const appId = requirePackageName(packageName);
@@ -143,7 +143,7 @@ export class ApkService {
     try {
       await this.adbService.execute(["-s", target, "pull", baseApk, localApk], { timeoutMs: 2 * 60_000 });
       const inspected = await this.inspectLocal(localApk);
-      return { found: true, user: Number(userId), ...basic, signature: inspected.signature };
+      return { found: true, user: Number(userId), ...basic, signature: inspected.signature, ...(includeMetadata ? { metadata: { appName: inspected.appName, icon: inspected.icon, fileSize: inspected.fileSize } } : {}) };
     } catch (error) {
       return { found: true, user: Number(userId), ...basic, signature: null, signatureError: error.message };
     } finally {

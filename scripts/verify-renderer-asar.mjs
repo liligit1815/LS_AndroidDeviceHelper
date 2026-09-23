@@ -1,6 +1,16 @@
 import { access } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
-import { extractFile, listPackage } from "@electron/asar";
+import { extractFile, listPackage, statFile } from "@electron/asar";
+import { verifyRendererEntry } from "./verify-renderer-entry.mjs";
+
+export function verifyArchivedFileIntegrity(content, entry, filename) {
+  const integrity = entry.integrity;
+  if (content.length !== entry.size || integrity?.algorithm !== "SHA256"
+    || createHash("sha256").update(content).digest("hex") !== integrity.hash) {
+    throw new Error(`应用归档文件完整性校验失败：${filename}`);
+  }
+}
 
 export const REQUIRED_RUNTIME_DEPENDENCY_VERSIONS = Object.freeze({
   "adm-zip": "0.6.0",
@@ -12,47 +22,29 @@ export const FORBIDDEN_PACKAGED_BUILD_DEPENDENCIES = Object.freeze([
   "/node_modules/@vitejs/plugin-react/",
 ]);
 
+// R5 production labels; backend safety markers below remain independently required.
 export const REQUIRED_RENDERER_MARKERS = Object.freeze([
-  "连接设备前，请先完成使用引导",
+  "欢迎使用 AndroidDrviceHelper",
   "ls-android-devicehelper.onboarding",
   "我已明确该工具的风险，仍执意使用本工具",
-  "投屏首帧已显示",
-  "Android 13（API 33）",
+  "文件管理",
+  "软件管理",
+  "安装 APK",
+  "无线调试",
+  "投屏参数",
+  "硬件校验",
+  "模块管理",
+  "Payload",
+  "迁移工具目录",
   "处理 ADB 离线",
-  "ADB 设备离线",
-  "正在提交…",
-  "SHA-256 自动复核完成",
-  "清除全部",
-  "任务结果缺少唯一标识",
-  "任务类型未记录",
-  "关闭到系统托盘",
-  "已重新连接并保持选中",
-  "lsadh:device-discovery-partial",
-  "当前工具目录不可写",
-  "仅已授权且在线的 ADB 设备可执行模式切换",
-  "仅已授权且在线的 ADB 设备可进入 9008",
-  "固定目标设备",
-  "安装目标设备已断开或失去授权",
-  "原目标设备已断开或失去授权",
-  "设备端刚出现同名文件，请重新选择处理方式",
-  "本次 9008 任务已结束，禁止继续读写；请手动长按电源键重启设备",
-  "当前选择的 9008 设备未绑定此 Firehose 授权，请重新复核",
-  "任务发起设备",
-  "已清理",
-  "上次中断的不完整 9008 备份目录",
-  "9008 备份恢复检查已阻断",
-  "为保护现有文件，9008 读写入口保持禁用",
-  "eMMC 物理区域",
+  "原目标设备已离线或模式变化，请重新检查",
+  "目标设备：",
+  "当前模式不支持",
+  "最后更新",
+  "正在取消并清理临时文件",
+  "不完整备份清理",
   "已检测到完整分区后缀，槽位选择已禁用",
-  "逻辑槽位",
-  "复制9008候选JSON",
-  "candidate-only",
-  "不会自动应用，也不会授予当前设备读写权限",
-  "不完整目录未能立即删除，将在下次启动时重试",
-  "Programmer 被目标设备拒绝",
-  "Programmer 不兼容或无效，本次任务已结束",
-  "任务通知结果不能为空",
-  "任务结果清理标识不能为空",
+  "OPLUS Driver 3.2.1"
 ]);
 
 export const REQUIRED_TASK_ERROR_MARKERS = Object.freeze([
@@ -67,7 +59,7 @@ export const REQUIRED_TASK_ERROR_MARKERS = Object.freeze([
   "工具退出码：",
   "标准输出",
   "错误输出",
-  "检测到的 9008 硬件信息（仅用于建立匹配规则，当前任务未获读写授权）",
+  "检测到的硬件信息（不代表已获得读写授权）",
 ]);
 
 export const REQUIRED_DESKTOP_MARKERS = Object.freeze([
@@ -75,10 +67,6 @@ export const REQUIRED_DESKTOP_MARKERS = Object.freeze([
   "Texture:",
 ]);
 
-export const REQUIRED_UBUNTU_TERMINAL_MARKERS = Object.freeze([
-  "TERMINAL_LAUNCH_FAILED",
-  "openUbuntuTerminal",
-]);
 
 export const REQUIRED_ADB_FILE_PUSH_MARKERS = Object.freeze([
   "requireAdbPushSuccess",
@@ -89,10 +77,10 @@ export const REQUIRED_ADB_FILE_PUSH_MARKERS = Object.freeze([
 ]);
 
 export const REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS = Object.freeze([
-  "投屏基础控制",
-  "结束当前设备投屏",
-  "横竖屏切换",
-  "进入全屏",
+  "会话控制",
+  "停止",
+  "旋转",
+  "全屏",
   "scrcpy:control",
   "this.sessions.set(target",
   "rotate-display",
@@ -182,8 +170,6 @@ export const REQUIRED_QIL_RUNTIME_MARKERS = Object.freeze([
   "RECOVERY_ASSET_INTEGRITY_FAILED",
   "normalizeQilMemoryType",
   "QIL_MEMORY_TYPE_UNSUPPORTED",
-  "withQilHostCompatibility",
-  "--zlp-aware-host=false",
   "cleanupQilLogsForPid",
   "snapshotQilLogNames",
   "_PID_${processId}_",
@@ -305,15 +291,13 @@ export const REQUIRED_FASTBOOT_FLASH_PREFLIGHT_MARKERS = Object.freeze([
   "FASTBOOT_COMMAND_FAILED",
   "Fastboot 未返回成功结果",
   "fastboot:inspect-flash",
-  "确认高风险 Fastboot 刷写",
+  "确认刷写分区",
 ]);
 
 export const REQUIRED_WINDOWS_DRIVER_INSTALL_MARKERS = Object.freeze([
-  "Expand-Archive -LiteralPath",
-  "android_winusb.inf",
+  "OPLUS-Driver-3.2.1.exe",
+  "installOplusDriver",
   "-Verb RunAs",
-  "pnputil.exe",
-  "system:install-google-usb-driver",
   "installDriverPackage",
   "LSADH_DRIVER_PACKAGE",
   "msiexec.exe",
@@ -323,7 +307,7 @@ export const REQUIRED_WINDOWS_DRIVER_INSTALL_MARKERS = Object.freeze([
   "system:usb-driver-diagnostics",
   "Get-CimInstance Win32_PnPEntity -Filter",
   "vendorDriverRequiredCount",
-  "当前无驱动",
+  "需要检查",
   "DEVPKEY_Device_LocationPaths",
   "enrichTopologies",
   "windows-pnp-location",
@@ -393,7 +377,6 @@ export async function verifyRendererAsar(asarPath, {
   markers = REQUIRED_RENDERER_MARKERS,
   taskErrorMarkers = REQUIRED_TASK_ERROR_MARKERS,
   desktopMarkers = REQUIRED_DESKTOP_MARKERS,
-  ubuntuTerminalMarkers = REQUIRED_UBUNTU_TERMINAL_MARKERS,
   scrcpyMultiSessionControlMarkers = REQUIRED_SCRCPY_MULTI_SESSION_CONTROL_MARKERS,
   shutdownMarkers = REQUIRED_SHUTDOWN_MARKERS,
   toolMigrationSafetyMarkers = REQUIRED_TOOL_MIGRATION_SAFETY_MARKERS,
@@ -422,7 +405,18 @@ export async function verifyRendererAsar(asarPath, {
     archiveEntry,
     normalizedEntry: archiveEntry.replaceAll("\\", "/"),
   }));
+  for (const { archiveEntry, normalizedEntry } of archiveEntries) {
+    if (!/^\/(?:desktop|shared|dist\/client)\/.*\.(?:mjs|cjs|js|json|html|css)$/.test(normalizedEntry)) continue;
+    const filename = archiveEntry.replace(/^[\\/]/, "");
+    verifyArchivedFileIntegrity(extractFile(archive, filename), statFile(archive, filename), normalizedEntry);
+  }
   const mainProcessModules = verifyMainProcessModuleClosure(archive, archiveEntries);
+  const rendererIndex = archiveEntries.find(({ normalizedEntry }) => normalizedEntry === "/dist/client/index.html");
+  if (!rendererIndex) throw new Error(`应用包中未找到界面入口：${archive}`);
+  const rendererAssets = verifyRendererEntry(
+    extractFile(archive, rendererIndex.archiveEntry.replace(/^[\\/]/, "")).toString("utf8"),
+    archiveEntries.map(({ normalizedEntry }) => normalizedEntry),
+  );
   const rendererArchiveEntries = archiveEntries
     .filter(({ normalizedEntry }) => /^\/dist\/client\/assets\/index-.*\.js$/.test(normalizedEntry));
   const rendererEntries = rendererArchiveEntries.map(({ normalizedEntry }) => normalizedEntry);
@@ -442,13 +436,6 @@ export async function verifyRendererAsar(asarPath, {
   const scrcpyService = extractFile(archive, scrcpyArchiveEntry.replace(/^[\\/]/, ""));
   const missingDesktop = desktopMarkers.filter((marker) => !scrcpyService.includes(Buffer.from(marker)));
   if (missingDesktop.length > 0) throw new Error(`应用包缺少投屏首帧门禁：${missingDesktop.join("；")}`);
-  const ubuntuTerminalEntries = ["desktop/ipc.mjs", "desktop/core/linux-terminal.mjs"].map((entry) => {
-    const archiveEntry = archiveEntries.find(({ normalizedEntry }) => normalizedEntry === `/${entry}`)?.archiveEntry;
-    if (!archiveEntry) throw new Error(`应用包中未找到 Ubuntu 终端启动模块：${entry}`);
-    return { entry, content: extractFile(archive, archiveEntry.replace(/^[\\/]/, "")) };
-  });
-  const missingUbuntuTerminal = ubuntuTerminalMarkers.filter((marker) => !ubuntuTerminalEntries.some(({ content }) => content.includes(Buffer.from(marker))));
-  if (missingUbuntuTerminal.length > 0) throw new Error(`应用包缺少 Ubuntu 终端真实启动校验：${missingUbuntuTerminal.join("；")}`);
   const scrcpyControlEntries = ["desktop/core/scrcpy-service.mjs", "desktop/ipc.mjs", "desktop/preload.cjs"].map((entry) => {
     const archiveEntry = archiveEntries.find(({ normalizedEntry }) => normalizedEntry === `/${entry}`)?.archiveEntry;
     if (!archiveEntry) throw new Error(`应用包中未找到多设备投屏控制模块：${entry}`);
@@ -595,6 +582,7 @@ export async function verifyRendererAsar(asarPath, {
   if (missingQilPackageSession.length > 0) throw new Error(`应用包缺少 9008 整包产品匹配失败后的会话销毁：${missingQilPackageSession.join("；")}`);
   return {
     archive,
+    rendererAssets,
     mainProcessModuleEntries: mainProcessModules.entries,
     mainProcessModuleEdges: mainProcessModules.edges,
     rendererEntries,
@@ -603,8 +591,6 @@ export async function verifyRendererAsar(asarPath, {
     taskErrorMarkers: [...taskErrorMarkers],
     desktopEntry: `/${scrcpyEntry}`,
     desktopMarkers: [...desktopMarkers],
-    ubuntuTerminalEntries: ubuntuTerminalEntries.map(({ entry }) => `/${entry}`),
-    ubuntuTerminalMarkers: [...ubuntuTerminalMarkers],
     scrcpyControlEntries: scrcpyControlEntries.map(({ entry }) => `/${entry}`),
     scrcpyMultiSessionControlMarkers: [...scrcpyMultiSessionControlMarkers],
     shutdownEntries: shutdownEntries.map(({ entry }) => `/${entry}`),

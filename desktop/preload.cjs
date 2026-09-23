@@ -3,9 +3,9 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 async function invoke(channel, payload) {
   const response = await ipcRenderer.invoke(channel, payload);
   if (response?.ok) return response.data;
-  const error = new Error(response?.error?.message || "操作失败");
-  Object.assign(error, response?.error || {});
-  throw error;
+  // contextBridge drops custom fields on Error instances. Keep IPC failures as
+  // plain data so callers receive diagnostics and session/cancellation status.
+  throw { ...response?.error, message: response?.error?.message || "操作失败" };
 }
 
 contextBridge.exposeInMainWorld("androidDeviceHelper", Object.freeze({
@@ -21,9 +21,7 @@ contextBridge.exposeInMainWorld("androidDeviceHelper", Object.freeze({
     driversStatus: () => invoke("system:drivers-status"),
     usbDriverDiagnostics: () => invoke("system:usb-driver-diagnostics"),
     openDriver: (id) => invoke("system:open-driver", { id }),
-    installGoogleUsbDriver: () => invoke("system:install-google-usb-driver"),
     openDriverPath: (driverPath) => invoke("system:open-driver-path", { driverPath }),
-    openTerminal: () => invoke("system:open-terminal"),
     toolMigrationPlan: (targetRoot) => invoke("system:tool-migration-plan", { targetRoot }),
     migrateTools: (targetRoot, decisions) => invoke("system:migrate-tools", { targetRoot, decisions }),
     onNotificationOpen: (listener) => {
@@ -37,7 +35,7 @@ contextBridge.exposeInMainWorld("androidDeviceHelper", Object.freeze({
     windowState: () => invoke("window:state"),
     windowControl: (action) => invoke("window:control", { action }),
   }),
-  tasks: Object.freeze({ list: () => invoke("tasks:list") }),
+  tasks: Object.freeze({ list: () => invoke("tasks:list"), cancel: (id) => invoke("tasks:cancel", { id }) }),
   association: Object.freeze({
     begin: (payload) => invoke("association:begin", payload),
     resolve: (payload) => invoke("association:resolve", payload),
@@ -46,6 +44,8 @@ contextBridge.exposeInMainWorld("androidDeviceHelper", Object.freeze({
   adb: Object.freeze({
     list: (options = {}) => invoke("adb:list", options),
     info: (serial) => invoke("adb:info", { serial }),
+    resources: (serial) => invoke("adb:resources", { serial }),
+    screenshot: (payload) => invoke("adb:screenshot", payload),
     users: (serial) => invoke("adb:users", { serial }),
     pair: (payload) => invoke("adb:pair", payload),
     connect: (payload) => invoke("adb:connect", payload),
@@ -58,6 +58,33 @@ contextBridge.exposeInMainWorld("androidDeviceHelper", Object.freeze({
   }),
   apk: Object.freeze({
     inspect: (payload) => invoke("apk:inspect", payload),
+  }),
+  files: Object.freeze({
+    list: (payload) => invoke("files:list", payload),
+    mkdir: (payload) => invoke("files:mkdir", payload),
+    remove: (payload) => invoke("files:remove", payload),
+    push: (payload) => invoke("files:push", payload),
+    pull: (payload) => invoke("files:pull", payload),
+  }),
+  apps: Object.freeze({
+    list: (payload) => invoke("apps:list", payload),
+    detail: (payload) => invoke("apps:detail", payload),
+    act: (payload) => invoke("apps:act", payload),
+  }),
+  modules: Object.freeze({
+    check: (payload) => invoke("modules:check", payload),
+    list: (payload) => invoke("modules:list", payload),
+    inspect: (payload) => invoke("modules:inspect", payload),
+    act: (payload) => invoke("modules:act", payload),
+    install: (payload) => invoke("modules:install", payload),
+    openManager: (payload) => invoke("modules:open-manager", payload),
+  }),
+  payload: Object.freeze({
+    prepare: (payload) => invoke("payload:prepare", payload),
+    extract: (payload) => invoke("payload:extract", payload),
+    status: (requestId) => invoke("payload:status", { requestId }),
+    cancel: (requestId) => invoke("payload:cancel", { requestId }),
+    release: (token) => invoke("payload:release", { token }),
   }),
   fastboot: Object.freeze({
     list: (options = {}) => invoke("fastboot:list", options),

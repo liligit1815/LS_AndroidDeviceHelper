@@ -1,5 +1,7 @@
 # Design QA — LS_AndroidDeviceHelper UI Prototype
 
+> 历史记录：以下内容按原验证日期保留，不代表当前开发状态。源码整理后，旧安装包、截图和原始日志已移出项目；记录中的附件路径是当时的生成位置。当前说明见 [README](README.md)。
+
 ## Validation scope
 
 - Design source: `/home/lili/.codex/generated_images/01a04717-a5ab-7212-baf3-d56be1b71429/exec-e34d8131-ef02-4a44-8dff-18fd8e679421.png`
@@ -643,3 +645,198 @@ passed
 - The smoke suite ran from `/opt/AndroidDrviceHelper`, not an extracted staging directory. The desktop stayed alive for 15 seconds, a second launch reused the primary instance, and the packaged ADB, Fastboot, scrcpy and QIL executables started without missing host libraries.
 - Read-only ADB, Fastboot and QIL discovery returned zero devices because USB is not passed through to this WSL2 distribution. This evidence covers installation and host compatibility only; it does not claim Linux device-side acceptance.
 - A simulated removal first proved that only the application and the dependency added by this test would be removed. Both packages were then removed, and the installation root, command link, desktop entry, test process and owned smoke directory were confirmed absent.
+
+## Windows blank-window repair — 2026-09-07
+
+- Root cause: the desktop loads `dist/client/index.html` with `file://`, but Vite emitted `/assets/...` script and stylesheet URLs. These resolve outside the application archive. The logo also used a root-relative URL.
+- Set Vite's base to `./` and resolve the logo through `import.meta.env.BASE_URL`. The hosted preview continues to return HTTP 200, and the Sites build outputs remain intact.
+- Package verification now reads the actual archived entry document and rejects absolute resource URLs, missing files, and paths outside `dist/client`. ASAR entry extraction preserves native archive separators for Windows compatibility.
+- The isolated Electron 44 renderer check reproduced an empty React root with the previous packaged renderer retained in `release/linux-unpacked/resources/app.asar`. The new Windows archive renders the first-use guide, app shell, stylesheet and logo with its real sandboxed preload and IPC handlers; there are no renderer errors. Evidence is saved under `release/renderer-smoke-before` and `release/renderer-smoke-after`.
+- The 63 focused renderer-entry, desktop-API, first-run, UI-layout and Sites tests pass. Windows NSIS resource and checksum verification passes. The rebuilt Windows installer SHA-256 is `88e436e1f4d61f6eb9961e56f5e8b6c1947552ae64baf38084536acc34083796`.
+- Validation boundary: this development host runs Windows 10 build 19045. The isolated check does not run the main-process OS gate and does not claim Windows 11 end-to-end acceptance. `npm run verify:win-renderer` performs that real packaged-executable startup check on Windows 11 with a fresh temporary profile. No device-operation consent was accepted. Existing Ubuntu release artifacts were not rebuilt in this Windows repair.
+
+## Windows automatic USB drivers — 2026-09-08
+
+- The Windows 11 test machine reported USB `18D1:D00D`, error 28 and no bound driver, while both Fastboot discovery commands returned no devices. The bundled signed Qualcomm ADB/Fastboot INF covers this hardware ID. The Fastboot page now shows missing-driver guidance and an accurate disconnected badge; refresh and reboot failure diagnostics expose the evidence.
+- Windows NSIS installation now stages and installs three signed driver packages: Google ADB, Qualcomm ADB/Fastboot, and Qualcomm 9008 WinUSB for QIL. Packaging selects the required INF/catalog files, checks pinned source hashes, validates file integrity and catalog signatures, and includes an offline installer script. Windows selects matching drivers; no forced replacement or forced restart is requested. Administrator cancellation, installation failure, and restart-required results are reported explicitly.
+- The 68 focused automatic-driver, USB-diagnostic, Fastboot-warning, UI-layout and Sites tests passed. Driver tests cover success, partial failure, restart-required results, paths with spaces/Unicode, authentic package validation and tampering rejection without installing host drivers. The actual unpacked driver script passed validation-only checks. An isolated Electron check of the packaged renderer passed with a simulated missing `18D1:D00D` driver and verified the warning and disconnected state.
+- The final Windows NSIS package passed resource, driver manifest/hash, installer-script freshness and checksum verification. SHA-256: `bb2627d55d8a887222eb4fa49947abdf24ae6d5eae6554707889b0ee4b1a8a98`. Artifact: `release/AndroidDrviceHelper-1.0.0-Windows-x64-Setup.exe`.
+- Validation boundary: this host is Windows 10. No drivers were installed on it. Actual Windows 11 installation, administrator authorization and USB hardware recognition remain for the user's separate test machine. Coverage is limited to hardware IDs supported by the bundled drivers; this does not claim support for every manufacturer.
+
+## Versioned Windows release 1.0.1 — 2026-09-08
+
+- Recorded the user's requirement to increment the version for every delivered update in `AGENTS.md` and started `CHANGELOG.md`. Updated package and lockfile root versions to 1.0.1. The sidebar and renderer fallbacks now derive the app version from package metadata; CSS no longer embeds a stale 1.0.0 label or fabricated connection status.
+- All 56 focused UI, renderer-entry and Sites tests passed. The isolated packaged-renderer check passed and explicitly verified that the visible version matches the archive's package version, alongside the missing Fastboot driver scenario. Windows NSIS verification passed.
+- Delivered `release/AndroidDrviceHelper-1.0.1-Windows-x64-Setup.exe`, SHA-256 `e35cb5bc1f3271270ef62f5bbe052b0a8a9f138e9c441d05afa55cd5c590d5ca`. The Windows 10 host validation boundary above still applies; no actual Windows 11 installation or hardware driver changes were tested locally.
+
+## OPLUS-only Windows release 1.0.2 — 2026-09-08
+
+- Replaced all Windows driver payloads with the user's original signed OPLUS Driver 3.2.1 installer (provided as 通用驱动2.exe, SHA-256 cb88a39dae1111d6283cd7ab8f117315f9654d4d828c52d1c0995463897f11cb). The automatic wrapper validates the pinned hash and signature, requests administrator authorization, runs the original installer with silent/no-restart/logging options, waits for it, and distinguishes failure and restart-required results. No modified INF, separate Google driver, Qualcomm WinUSB package, legacy QDLoader installer or Qualcomm-Driver ZIP remains in the new Windows package.
+- Packaging now copies drivers by platform. Windows driver generation clears its explicitly bounded generated directory before staging OPLUS, preventing stale 1.0.1 payloads from returning on incremental builds. The tool preparation workflow uses the same source. Settings exposes one OPLUS entry that runs the same verified wrapper; general user-selected vendor installers remain available.
+- All 71 focused automatic-driver, Windows-driver-service, Fastboot-warning, USB-diagnostic, UI-layout and Sites tests pass. Mocked execution covers success, cancellation/failure, reboot-required results and Unicode/spaced paths; validation-only checks verify the real signed installer and reject tampering without installing host drivers. The isolated packaged renderer verifies version 1.0.2, a single available OPLUS driver entry and missing-Fastboot-driver guidance. Its tool-directory fixture was corrected to point at win-unpacked/tool.
+- Final Windows installer: release/AndroidDrviceHelper-1.0.2-Windows-x64-Setup.exe. SHA-256: 57fcbbe96504255fca4bafea5efa74764359721b21072da4d47325e56c73e826. NSIS verification confirms required OPLUS files and rejects previous driver payloads and Linux drivers.
+- Validation boundary: this host is Windows 10. The original OPLUS installer and its device-changing helpers were not executed. Real Windows 11 installation, vendor helper behavior and ADB/Fastboot/9008 recognition require the separate test machine. Removing old packages from the application does not bulk-delete drivers already installed in the Windows driver store; existing device binding migration is not claimed as verified. Historical 1.0.1 installers and Ubuntu artifacts are retained.
+
+## Ubuntu parity release 1.0.2 — 2026-09-08
+
+- Built the first Ubuntu 1.0.2 package from the Windows 1.0.2 shared application code. The Windows and Linux app.asar files are byte-identical, SHA-256 `396d0dcc07099c1032c8fa81cec83447e1ce1819c2555b8282da3bb4b61aa894`. This includes the relative-resource blank-window repair, version labels and updated shared UI and IPC behavior.
+- The .deb contains Linux ADB/Fastboot, scrcpy, QIL and the Qualcomm Linux userspace driver 1.00.1.8. Its driver directory contains only Linux resources; the OPLUS Windows installer is excluded. Existing Windows 1.0.2 and historical Ubuntu 1.0.0 artifacts were retained.
+- The package verifier checks version 1.0.2, amd64 metadata, executable and sandbox permissions, desktop entry, required assets, renderer resources and Ubuntu 22.04 ELF/library compatibility. The Ubuntu smoke command now derives its default artifact version from package.json.
+- All 286 automated tests pass. Updated the stale IPC channel count following removal of the separate Google installer, corrected native-path expectations in tests, and made missing-directory smoke validation independent of the host OS. No additional application behavior changes were made for these test corrections.
+- The actual .deb was extracted onto the native Linux filesystem and tested on Ubuntu 26.04.1 LTS / WSL2. Desktop startup remained alive for 15 seconds, a second launch reused the first instance, and all bundled host executables loaded successfully. Read-only device discovery completed with zero devices because USB was not passed through. WSL graphics/portal warnings were nonfatal. The existing smoke harness uses --no-sandbox; this run does not certify default sandbox startup or an APT install transaction.
+- The isolated packaged-renderer harness on Windows 10 also verified the Linux archive's real HTML/preload/IPC, visible version 1.0.2, nonempty UI, styles and loaded logo with no renderer errors. Evidence: release/ubuntu-1.0.2-renderer, release/ubuntu-1.0.2-smoke.log and release/ubuntu-1.0.2-tests.log. This separate renderer check is not a full Ubuntu graphical acceptance test.
+- Final artifact: release/AndroidDrviceHelper-1.0.2-Ubuntu22.04+-x64.deb, 154380234 bytes. SHA-256: `a67f13d23208676dfc89ebfacb65029afdf6ceae6d1739a3a2367a90428b9fd4`. Matching .sha256 file accompanies the package. Physical Ubuntu ADB/Fastboot/9008 device acceptance remains unverified; the separately reported Windows COM3 discovery issue is not claimed fixed by this release.
+
+## Windows-only support 1.0.3 — 2026-09-09
+
+- Per the user's revised platform scope, removed Ubuntu/Linux support. Startup accepts only Windows 11 x64 (build 22000+); tool resolution and the packaging hook reject other platforms and architectures. Package metadata and settings now state the Windows-only requirement. The source and workspace READMEs document system requirements, installation, build inputs, version tracking and discontinued Ubuntu maintenance.
+- Removed Linux tool preparation, Debian packaging/compatibility/startup scripts, terminal IPC/preload/UI, Linux library environment setup and QIL WSL ZLP overrides. Windows command arguments retain their previous behavior. Windows OPLUS installation, USB diagnostics and the ADB/Fastboot/QIL/scrcpy features remain available. Ubuntu runtime licenses and resources are excluded from new Windows packages; historical Ubuntu installers, source vendor archives and release evidence are retained as archives.
+- The production build and all 270 current automated checks pass, including rejection of unsupported hosts/tool targets and non-Windows or non-x64 packaging. Removed obsolete Ubuntu tests and updated the IPC contract for removal of the terminal channel. Existing Sites build outputs were preserved; this task did not publish a website.
+- Browser preview verified the rendered version 1.0.3, the single OPLUS entry and the final settings copy “仅支持 Windows 11 x64 系统。” with only Windows 11 in the supported-platform list. No real driver installer or device write operation was executed on this Windows 10 development host. Windows 11 end-to-end startup and physical USB acceptance remain for the test computer.
+- Final packaged-renderer verification passed with the real sandboxed preload and IPC, version 1.0.3, available OPLUS installer and simulated missing-Fastboot-driver guidance. Evidence: release/windows-1.0.3-renderer and release/windows-1.0.3-tests.log. The NSIS resource verifier rejects Linux tools, drivers and Ubuntu runtime licenses and checks the original OPLUS hash and current driver wrapper scripts.
+- Final installer: release/AndroidDrviceHelper-1.0.3-Windows-x64-Setup.exe. SHA-256: `d19c17b08b3b1de83be7ef6e57b0ea2d1a5177d22fe3e5a9b9c8739c0e14faf4`. To work around EPERM during the builder's temporary Electron directory rename, this build used the existing node_modules/electron/dist runtime, verified as Electron 44.0.0. The temporary development preview was stopped after UI verification. No package-manager dependencies or system driver settings were changed for the workaround.
+
+## Remaining platform cleanup 1.0.4 — 2026-09-09
+
+- Removed the remaining application-owned Linux port recognition (`/dev` and tty), an unreachable duplicate QIL protocol parser branch, unused tool-layout/platform exports, the non-Windows executable-permission branch and obsolete test imports. Tool and driver lookup now use flat Windows-only tables. Windows host/architecture rejection and release exclusion checks remain intentional safeguards. Replaced the Linux QIL discovery fixtures with Windows COM3 fixtures while retaining stdout/stderr merging coverage.
+- Removed the unused direct tar development dependency formerly used by Linux tool preparation; the explicit 7.5.22 override remains for transitive build dependencies. Updated both READMEs, the working instructions and the current implementation/candidate documentation outside ui-prototype. Application source scan of desktop/ and src/ found no Ubuntu/Linux/WSL support identifiers or driver-terminal remnants. Android device commands, portable Node APIs, upstream Windows-tool licenses and dependency-managed upstream code were not treated as Ubuntu application support.
+- Moved 15 obsolete resource groups, totaling 1,906,263,471 bytes, out of the project: Linux tools/drivers/runtime licenses, the Ubuntu-specific QIL build, old Debian installers and checksums, Linux unpacked output and smoke evidence, the temporary QIL upstream source audit, and abandoned 1.0.3 staging directories. Permanent bulk deletion was rejected by automatic policy without a detailed reason; the safer recoverable archive is E:/LS_AndroidDeviceHelper-removed-platform-files/20260909-1.0.4. The manifest is release/windows-1.0.4-cleanup.json. Historical entries above describe their original release state; removed Ubuntu installers are no longer in the project.
+- All 272 current automated tests pass, including a new check that retired platform modules and resource directories remain absent. The final isolated packaged renderer verifies version 1.0.4, working preload/IPC, OPLUS availability, missing-Fastboot-driver guidance, loaded styles/logo and no renderer errors. Logs: release/windows-1.0.4-tests.log and release/windows-1.0.4-renderer.
+- An intermediate archive was rejected by the renderer smoke test after a one-byte source-size change during packaging shifted subsequent archive file offsets. The final rebuild used unchanged inputs. The release verifier now checks archived application code, configuration and renderer assets against their recorded sizes and SHA-256 hashes; regression tests reject both shifted and same-length corrupted content. This check reproduced the intermediate archive failure before rebuilding. Electron 44.0.0 was copied from the existing local dependency runtime to avoid the prior directory-rename issue.
+- Validation boundary: the host is Windows 10. No real driver installer, device reboot or flash command ran. Windows 11 full application startup and physical ADB/Fastboot/9008 acceptance remain unverified locally. This cleanup does not claim to fix the separately reported physical COM3 discovery issue.
+- Final Windows NSIS verification passed for release/AndroidDrviceHelper-1.0.4-Windows-x64-Setup.exe. SHA-256: `15fd86e5e13691e93b8ecafcb932686c866a29bd266ca216d1b16de36a064470`. The matching checksum file is stored beside the installer.
+
+## 2026-09-09 — 原创冰蓝可点击原型 R2（方案 1）
+
+- Scope: isolated browser prototype only, `prototype.html` → `src/prototype/main.jsx`. Current application baseline remains 1.0.4. Production entry, desktop services, IPC, drivers and Windows-only packaging remain separate. No device command, upload, network download, driver installation or disk image write was executed by prototype interactions.
+- Source visual truth: `../docs/ui-redesign/r1/01-glacier.png`, 1536×1024 pixels. User selected displayed option 1.
+- Implementation: `http://127.0.0.1:4180/prototype.html`, screenshot `release/prototype-r2/overview-1536.png`, 1536×1024 CSS/pixels at DPR 1. State: selected NX809J / ADB, ice-blue theme, expanded task rail, simulated resources paused for capture. Timestamp and chart samples are intentionally dynamic and need not equal the generated reference.
+- Full-view comparison: `release/prototype-r2/comparison.html` displays original and implementation at equal scale; captured together as `comparison-initial.png` and `comparison-final.png` in the same directory. Original images are copied without raster edits. Full-resolution source and implementation were also inspected. Focused crops were unnecessary: findings concerned full-frame region proportions, button sizing and row typography, checked from full-resolution views and measured DOM bounds.
+
+### Comparison history and findings
+
+1. Initial implementation: resource strip and information area were too low; details text and hero action buttons were undersized, and task rail was 16 px too narrow against the source. Severity P2.
+2. Corrected hero padding, resource spacing, detail type size, primary button dimensions, and the 1536-width task-rail grid track. Same-view capture and combined comparison were repeated. Resource strip now starts at approximately y=255 versus reference y=254; sidebar is 194 px, header is 74 px, and the rail boundary is aligned with the selected concept.
+3. Final review: no actionable P0/P1/P2 issues remain in the checked states. Source-generated wrong v1.1.2, unsupported device-directory action and invented service-start events were intentionally replaced with R2/current-baseline labels, connection diagnosis and authentic mock task results. Browser prototype has a scenario selector instead of fake operating-system window buttons.
+
+### Fidelity surfaces
+
+- Typography: Segoe UI / Microsoft YaHei; strong device-name hierarchy, 14 px detail rows at reference width, clear label/value separation, hover titles for clipped long values. Generated-image typography is approximate, not an exact font asset; smaller viewport density is intentional.
+- Layout: retained original selected concept's icy sidebar, horizontal device strip, identity band, four-resource strip, two information columns and collapsible task rail. Detail region scrolls independently; no whole-document horizontal overflow in observed sizes.
+- Color: white surfaces, ice-blue background and azure actions; green/amber status accompanied by text. Fine label antialiasing differs slightly from generated artwork (P3 only).
+- Assets: supplied LS logo retained, Tabler icons used, real data-driven canvas chart/progress elements for telemetry. No placeholder image art or screenshot used as an interactive UI background.
+- Content: all device data marked simulated; COM3 enumeration separated from communication; unavailable/unsupported/permission/read-failure labels shown; destructive confirmations specify target and content. Additional pages follow the selected visual language, with no separate reference images claiming exact fidelity for those pages.
+
+### Interaction and responsive checks
+
+- Browser: Codex in-app browser; live pages and controls inspected. Console error/warning inspection returned an empty list after reload and interaction checks.
+- Verified APK confirmation and original-device task binding while switching to Fastboot; partition write confirmation blocked until risk acknowledgment; immutable task target in right rail.
+- Verified module load, enable-state change, ZIP selection, install confirmation/result, and no-Root error. Search/filter/selection components are wired to in-memory rows.
+- Verified Payload read → partition selection → extraction confirmation, read failure and retry. Extraction correctly identifies the local computer rather than selected phone as its target.
+- Verified COM3 initially blocks hardware check, followed by explicit scenario-only communication success → simulated hardware validation → partition scan and scoped backup confirmation.
+- Verified simulated mirror startup, control action, stop, and task-rail collapse/restore; driver installation confirmation is local-only and does not invoke an installer.
+- Verified ordinary refresh while unselected does not select a device.
+- 1366×768 checked with driver error and scrolling (`driver-1366.png`); 1920×1080 checked and confirmed via DOM viewport (`overview-1920.png`). A first large-viewport request affected the comparison tab, so its incorrectly sized capture was replaced after explicitly confirming the main tab's actual 1920×1080 size.
+- 1093×614 checked as the equivalent CSS workspace of 125% scaling on 1366×768 (`reflow-1093.png`), with no whole-document horizontal overflow. Browser Ctrl+plus did not change native zoom, so this is reflow verification, not a claim of native Windows DPI/zoom validation.
+- Evidence includes `mirror.png`, `payload-error.png` and `settings.png`. These are interaction-state evidence, not claims of backend execution.
+- Four focused automated tests passed: immutable target snapshot; device state/mode guards; disconnect failure versus local-task independence; compiled import graph excludes production/desktop services and network API usage. Log: `release/prototype-r2/tests.log`.
+- Existing production build succeeded; prototype bundle independently compiled through its isolation test. No Windows installer was rebuilt or distributed for this UI prototype.
+
+### Follow-up polish and acceptance boundary
+
+- P3: final font smoothing, secondary-label density and exact icon variation can be refined from user feedback.
+- Real Windows 11 device behavior, live resource accuracy, module-manager support, Payload format compatibility, and installation/flash execution are deliberately outside this prototype's acceptance.
+- User prototype acceptance is pending. Do not start real feature development based only on visual-option selection.
+
+final result: passed
+
+## 2026-09-09 — 原型 R3：七处浏览器标注修改
+
+- Scope: isolated prototype only. Application baseline remains 1.0.4; no installer, production entry, IPC or device service changed for these annotations.
+- User annotations override the R1 image in seven areas: remove connection-information panel; render device details in two columns; move manual refresh to top-right; replace overview refresh with reboot dropdown; remove overview diagnosis; remove Application Settings; split Fastboot/9008 into primary workspaces and route device-tab clicks by mode.
+- Visual evidence: `release/prototype-r3/overview-1536.png`, `overview-1922.png`, `overview-1366.png`, `reflow-1093.png`. `comparison.html` and `comparison.png` compare R2 and R3 at equal scale from 1536×1024 captures. Original LS branding, ice-blue palette, resource strip and task rail are preserved. The shorter information region is intentional after removing duplicate connection details.
+- Initial P2 finding: Fastboot workspace label wrapped at 1366 width. Reduced navigation padding and kept menu labels together; final review shows the complete labels. No remaining actionable P0/P1/P2 visual findings in the checked states.
+- Browser verified ADB → ADB workspace, Fastboot and Fastbootd → Fastboot workspace, COM3 → 9008 workspace. COM enumeration without communication continues to block hardware/flash operations. The old protocol selector and Application Settings section are absent.
+- Top-right refresh is usable from the 9008 workspace, blocks duplicate scans and preserves selected device/page. Reboot selection opens a target-specific confirmation; cancel leaves mode unchanged. Confirming Fastbootd routes the same selected device to Fastboot workspace after simulated completion.
+- Verified starting NX809J reboot then selecting COM3: completed task still belongs to NX809J, only NX809J changes mode, and selected COM3 / 9008 workspace stays visible. Evidence: `9008-task-binding.png`, `fastbootd.png`.
+- Responsive checks: 1922×912, 1536×1024 and 1366×768; top refresh remains within viewport and device information has two columns. At 1093×614, controls remain reachable with vertical scrolling and no document horizontal overflow. This is equivalent CSS reflow coverage, not native Windows DPI testing.
+- Five focused tests pass, including Fastbootd/missing-device/COM navigation mapping, immutable task target, guards, local-task independence and isolated prototype compilation. Log: `release/prototype-r3/tests.log`.
+- A transient development hot-update error occurred while the new RebootMenu component was being added. Final reload and subsequent interaction checks produced no new error/warning entries; the two retained console entries were timestamped before the completed component definition.
+- All execution remains simulated. User prototype acceptance and physical Windows 11 device validation remain pending.
+
+final result: passed
+
+## 2026-09-10 — 原型 R4：工作台顶部精简
+
+- 按四处浏览器标注，删除 ADB、Fastboot、9008 工作台顶部路径、标题、说明与目标摘要，并删除刷写步骤条；功能区自然上移。
+- 删除 ADB 设备重启页签、表单字段及重复模拟逻辑；旧页签草稿回退到 APK 安装，设备总览重启菜单保持可用。
+- 目标绑定和模式检查仍保留；不可执行的原因放在对应操作附近，9008 硬件检查及分区备份/刷写功能保持。
+- 五项原型自动检查通过。浏览器核对 ADB 文件传输、Fastboot 镜像刷写、9008 硬件检查和分区备份；顶部删除范围与标注一致，无空白占位。1280×720 预览无横向溢出，长内容可滚动。控制台无错误或警告。
+- 原型 R4，应用基线仍为 1.0.4；未修改真实设备接口、驱动或安装包。原型确认仍待用户审阅。
+
+final result: passed
+
+## 2026-09-10 — 原型 R5：文件管理与软件管理
+
+- 按用户标注将 ADB 文件传输升级为文件管理：左侧目录、路径输入、后退/上一级、搜索与排序、多选、传入、传出、新建文件夹及删除。传入支持同名覆盖、跳过、自动重命名；传出选择电脑目录并进入目标确认。所有文件仍是内存中的模拟数据。
+- 新增软件管理，包含用户/系统应用筛选、名称/包名搜索、详情、启动、强行停止、启用/停用、清除数据和用户应用卸载。APK 安装由主页签移入软件管理内部，保留安装选项与用户空间选择。主用户模拟安装完成后更新列表；用户 10 安装不会误写用户 0 列表。
+- Browser verified: Download 导航；demo.apk 同名导入生成 demo (1).apk；执行中切换 Fastboot 后完成记录与新增文件仍属于 NX809J；传出确认含源路径、目标设备和电脑目录；APK 安装后出现演示应用；阅读器启用后状态更新；卸载需目标核对；读取失败后重试恢复；应用搜索空列表；受限 Android 目录及空 Pictures 目录。
+- File/application drafts and task callbacks are scoped by initiating device. Wrong-mode and unavailable-device actions remain disabled. No real file content, APK metadata, driver, device command or transfer is accessed by these prototype flows.
+- Visual QA: reviewed 1366×768 and 1920×1080 screenshots with ice-blue surfaces and compact explorer/toolbars. Checked 1093×614 reflow without document horizontal overflow; table content can scroll when needed. No blocking layout issues found. Evidence: release/prototype-r5/files-1366.png, files-1920.png, software-1366.png, reflow-1093.png. Browser console errors/warnings: none after interactions.
+- Six focused automated checks passed, including same-name import handling and isolated compilation; release/prototype-r5/tests.log. Application version remains 1.0.4; prototype revision is R5. No installer or production IPC change. Explicit prototype acceptance is still pending.
+
+final result: passed
+
+
+## 1.0.5 R5 正式功能交付 — 2026-09-10
+
+- 安装包：`release/AndroidDrviceHelper-1.0.5-Windows-x64-Setup.exe`。
+- SHA-256：`dc5800223a0a3ad60cc0d1da106b4821135458611bb6dde9c6ffe1d8fa3a633b`。
+- 316 项核心测试、正式构建、归档资源完整性、模块闭包、内置 OPLUS / Payload 哈希，以及安装器内实际提取出的关键文件与已验证程序逐字节摘要比对通过。
+- Windows 11 企业版 10.0.26200 x64 上，真实打包程序首次启动通过；无白屏，preload、品牌图标、样式、首次引导正常。未接受手机操作授权或改变真实手机数据。
+- R5 隔离窗口验证无设备及设备替身交互、1366×768 / 1920×1080 / 125% 布局；原型替身不进入安装包。
+- 安装器实际升级、管理员驱动安装和真实手机写入尚未实测；详见 `docs/r5-release-validation.md`。
+- 构建使用 `electron-builder --win nsis --x64 --config.electronDist=node_modules/electron/dist`，本机 Electron 44.0.0，与项目版本匹配；解决下载解压临时目录被 Windows 占用的问题。
+
+## 2026-09-22 — 设备总览导航调整（未发布）
+
+- 正式入口：顶部手动刷新等待所有发现源完成，仅无错误且恰好一台设备时选中并进入总览。点击任意设备标签进入该设备总览，包括再次点击已选设备。无设备、多设备、发现源错误和内部刷新均不自动导航。
+- `npm test`：320 项通过；`npm run build` 通过；`node scripts/check-r5-ui.cjs --built --fixtures`：设备标签选中与总览、打开对应工作台及 21 组页面/视口检查通过。
+- 浏览器临时模拟设备实测：单 ADB 设备从工作台刷新后选中并进入总览；再次点击当前设备标签返回总览；两台设备、零设备和部分检测失败保持原页面。测试模拟接口和临时引导记录已清理。
+- 本次仅更新源码和构建输出，未生成/交付新版安装包，未进行真机复测；既有 1.0.5 安装包及摘要不变。
+
+## 1.0.6 — 9008 重启检测超时修复 — 2026-09-22
+
+- 本机已安装 1.0.5 的 NX809J 两条 9008 重启失败记录均为“命令执行超过 3000 ms”。重启流程在发送命令前使用 3 秒 QIL 扫描；安装目录内真实 `qil --devices` 需 5132 ms，退出码为 0，当前无 EDL 设备。
+- EDL 单次检测预算调整为 15 秒，包含重启前快照和重启后扫描；后者最多使用剩余的 60 秒关联窗口。保留既有候选排除、机型校验和任务目标；失败提示区分命令尚未发送与命令已发送，并保留原始错误码及工具输出。
+- 更新后的工作流使用真实 QIL 完成预检：传入 15000 ms、实际 5166 ms。在手机信息读取处使用测试替身中止，保证没有发送重启或写入命令。
+- 324 项自动检查、正式构建和 21 组桌面页面/视口检查通过。新增回归覆盖 5.1 秒枚举、排除已存在的其他 EDL 设备、预检失败不重启、等待预算和错误输出保留。
+- 同时包含前述设备标签及单设备刷新进入总览的调整。手机真实进入 9008、安装升级和驱动安装仍需用户复测。
+- 安装包：`release/AndroidDrviceHelper-1.0.6-Windows-x64-Setup.exe`。
+- SHA-256：`c822005a728e4003810962eefc3f080e34532dcd67d02e386bf17528606c3a33`。
+- NSIS 安装包完整性、应用归档、关键文件与 OPLUS/Payload 固定摘要验证通过；真实打包程序使用独立临时设置目录在 Windows 11 启动通过，显示 1.0.6，preload、图标、样式与首次引导正常。记录：`release/windows-1.0.6-renderer/result.json`；未接受操作授权或改变手机状态。
+
+## 1.0.7 — 9008 校验状态与失败诊断 — 2026-09-22
+
+- 用户在已安装的 1.0.6 中将 NX809J 成功重启至 COM4 / 9008。截图所示任务当时仍在执行，随后实际失败记录为“命令执行超过 120000 ms”；硬件校验区在执行中和失败后均错误地显示“尚未校验”。这与 1.0.6 已修复的重启前 3 秒枚举超时是不同阶段的问题。
+- 校验区新增正在校验、失败原因与重试状态，按发起设备保存，切换页面及设备后仍能恢复。校验失败不启用分区读取或刷写；通过、过期和机型/设备绑定仍受检查。
+- 真实沙箱 Electron 44 contextBridge 回归确认 Error 自定义字段丢失；桥接改为拒绝普通数据对象，保留错误码、工具输出、取消标记和会话状态，成功返回值不变。专用检查：`node scripts/check-bridge-errors.cjs`，仅使用模拟 IPC。
+- QIL 命令失败后、既有日志清理之前，提取本次 PID 新建日志的首尾节选，最多 4 个文件、共 64 KiB 文件数据；不读取其他进程或此前已有的日志。超时明确表示通信及硬件核对未完成，不签发读写授权。
+- `npm test`：326 项通过；正式构建通过。正式构建的隔离桌面检查通过 6 项校验状态断言与 21 组页面/视口检查，错误列表为空；失败任务详情包含模拟错误码、标准输出和诊断日志。记录：`release/r5-production-check/ui-fixtures/report.json`。
+- 真机观察期间日志尾部可见后台 Sahara 监听与零字节读取，但原日志随后被旧版清理，未保留完整现场。源码复核未证实当前 QIL 参数或 XML 相对路径有误，现有证据不能确定超时根因；没有更换 Programmer、驱动或放宽硬件校验规则。
+- 本轮没有重新发送真实手机校验、重启或刷写命令。1.0.7 的状态/诊断修复不代表已解决真机通信超时；仍需手机退出并重新进入 9008 后复测。
+- 安装包：`release/AndroidDrviceHelper-1.0.7-Windows-x64-Setup.exe`。
+- SHA-256：`83e9ca0743896a545eeb3d78cffb3bb95c6c15a8a1653a0577c60d5554c18414`。
+- NSIS 安装包内容、应用归档、Programmer、OPLUS 原厂安装器与 Payload 摘要检查通过；Windows 11 的真实打包程序以独立设置目录启动通过，显示 1.0.7，桥接、图标、样式和首次引导正常，未接受手机操作授权。记录：`release/windows-1.0.7-renderer/result.json`。安装升级与真机复测仍待进行。
+
+## 1.0.8 — NX809J 真机 9008 校验 — 2026-09-22
+
+- 原始任务日志的直接失败原因是 `Tool doesn't come from ZTE`，被之后的 120 秒超时覆盖。对照用户成功刷写的中兴工具箱，确认内置 Programmer 摘要一致而自动 configure 缺少 `Oem="ZTE"`。仅五个明确配置的机型启用该协议字段。
+- QIL 固定上游提交 `319ded696d0fc934a5eebfcbf40659e4b5ed062d`，本地版本 `1.2.4-lsadh.3`，四份来源可核对的补丁处理 OEM 初始化、Windows 构建、中兴存储元数据中间回应，以及完整逐 LUN 查询/十进制几何显示。定制二进制 SHA-256：`c5625be0b677579e36e78b58d8751b492ed501ea03055336f0d32d38e8c3fff7`。离线测试通过，从干净源码应用四份补丁后 16 个修改文件的摘要一致；许可证保留。
+- `probe` 解析真实 PROPERTY/LUN 表，硬件和存储类型匹配后仍要求完整几何信息。NX809J 的 CID `0x046A` 规则来自受控 ADB 身份确认、空 EDL 基线、新鲜模式切换关联及实际 Firehose 返回，不用 Android SoC ID 或文件名推测。其他机型不继承此规则。
+- 用户授权的真机测试最终成功：NX809J 经 ADB 重启至 COM4 / 9008，正式 `probe` 约 21.7 秒通过，匹配方法 `edl-chip-id+firehose-storage`，设备实际返回 UFS、6 个连续 LUN、4096 字节块。最终正常恢复 Android，ADB 再次识别原手机。未刷写或擦除分区。完整诊断过程、事实来源和局限见 `docs/edl-nx809j-validation-1.0.8.md`。
+- `npm test` 最终 361/361 通过，0 失败、0 跳过；真实输出已去敏为固定回归样例，错误/缺失 CID 和缺失几何均不能授权。日志 `release/1.0.8-tests-final.log`。正式构建、6 项校验状态、21 组页面/视口检查均通过。
+- Windows 11 真正启动打包程序，通过桥接、标识图片、样式、首次引导及 1.0.8 版本检查；独立临时设置目录不触发手机操作。记录 `release/windows-1.0.8-renderer/result.json`。实际安装升级、驱动重装、其他机型和分区刷写未验证。
+- 同步 Programmer 候选矩阵后，相关 8 项检查通过；重新生成最终安装器并通过启动复测。NSIS 包内容、应用归档、内置 Programmer、OPLUS、Payload、定制 QIL 二进制及全部四份补丁摘要核对通过，日志 `release/1.0.8-package-verify.log`。
+- 安装包：`release/AndroidDrviceHelper-1.0.8-Windows-x64-Setup.exe`。
+- SHA-256：`aeee3685f2a0263ca5366f25966276a046899cc9d6e77046bdd888b62fb02d79`。

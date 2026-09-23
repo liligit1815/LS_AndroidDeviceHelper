@@ -21,7 +21,7 @@ test("every preload invoke channel has exactly one main-process handler", async 
   assert.equal(new Set(exposedChannels).size, exposedChannels.length, "预加载桥存在重复通道");
   assert.equal(new Set(registeredChannels).size, registeredChannels.length, "主进程存在重复处理器");
   assert.deepEqual([...new Set(exposedChannels)].sort(), [...new Set(registeredChannels)].sort());
-  assert.equal(exposedChannels.length, 54);
+  assert.equal(exposedChannels.length, 74);
 });
 
 test("notification result event supports both delivery and exact listener cleanup", async () => {

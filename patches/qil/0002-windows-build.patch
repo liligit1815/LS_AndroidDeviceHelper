@@ -1,0 +1,32 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5a38d73..771dfbc 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -46,8 +46,7 @@ if (WIN32)
+                         -DWIN32 -DNDEBUG -D_LIB -D_UNICODE -DUNICODE -DNOMINMAX)
+         set(CMAKE_GENERATOR_PLATFORM "x64")
+     endif()
+-    set(CMAKE_GENERATOR "Visual Studio 16 2019")
+-    set(CMAKE_GENERATOR_TOOLSET "v142")
++    # Respect the explicitly selected generator/toolset (e.g. VS 2026 with v142).
+ endif()
+ 
+ # ----------------------------------------------------------------------
+@@ -233,7 +232,7 @@ if(UNIX)
+ 		${LIBXML2_LIBRARIES}
+ 		pthread
+ 		uuid
+-		udev		
++		udev
+ 		kLogger
+ 	)
+ 	target_include_directories(SoftwareDownloadLib PRIVATE ${LIBUSB_INCLUDE_DIRS})
+@@ -315,3 +314,8 @@ elseif(UNIX)
+         kLogger)
+     target_compile_definitions(qil PRIVATE TOOLS_TARGET_LINUX)
+ endif()
++
++# Optional offline tests supplied by the local OEM compatibility patch.
++if(QIL_OEM_TESTS_DIR)
++    include("${QIL_OEM_TESTS_DIR}/build-tests.cmake")
++endif()
