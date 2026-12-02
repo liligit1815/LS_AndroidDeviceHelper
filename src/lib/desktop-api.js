@@ -53,7 +53,7 @@ function mapAdbDevices(response) {
     name: device.model || device.device || device.serial,
     displayName: device.model || device.device || device.serial,
     state: device.state,
-    online: device.state === "device",
+    online: ["device", "recovery"].includes(device.state),
     product: device.product,
     usbTopology: device.usbTopology,
   }));
@@ -128,6 +128,7 @@ export async function discoverDevices(api = desktopApi(), { onPartial } = {}) {
 
 export async function loadDeviceDetails(device, api = desktopApi()) {
   if (!api || !device) return null;
+  if (device.mode === "adb" && device.state === "recovery") return {serial: device.serial, mode: "recovery", product: device.product ?? null};
   if (device.mode === "adb") return api.adb.info(device.serial);
   if (device.mode === "fastboot") return api.fastboot.info(device.serial);
   return { serial: device.serial, mode: "edl" };

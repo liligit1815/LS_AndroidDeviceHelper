@@ -1,11 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {IconX} from '@tabler/icons-react';
 import {useRuntime} from './runtime.jsx';
+import {MiuixSegmented} from './miuix.jsx';
 export function Button({icon:Icon,children,tone='',className='',...props}){return <button className={`button ${tone} ${className}`} {...props}>{Icon&&<Icon size={18}/>} {children}</button>;}
 export function Panel({title,children}){return <section className="panel"><header className="panel-heading"><h2>{title}</h2></header>{children}</section>;}
 export function Notice({children}){return <div className="notice warning" role="status">{children}</div>;}
 export function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>;}
-export function Tabs({items,value,onChange}){return <div className="subtabs">{items.map(([key,label])=><button key={key} className={key===value?'selected':''} onClick={()=>onChange(key)}>{label}</button>)}</div>;}
+export function Tabs(props){return <MiuixSegmented {...props}/>;}
 export function Empty({title,detail}){return <div className="empty"><strong>{title}</strong><p>{detail}</p></div>;}
 export const bytes=value=>Number.isFinite(value)?value>=1024**3?`${(value/1024**3).toFixed(2)} GB`:value>=1024**2?`${(value/1024**2).toFixed(1)} MB`:value>=1024?`${(value/1024).toFixed(1)} KB`:`${value} B`:'不可读取';
 export function OperationDialog(){

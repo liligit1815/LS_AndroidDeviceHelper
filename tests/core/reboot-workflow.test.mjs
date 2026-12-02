@@ -17,6 +17,22 @@ test('unauthorized ADB return reports the missing phone authorization rather tha
   await assert.rejects(rebootAndWait(api,{serial:'A',mode:'adb'},'system',{now:()=>time,delay:async ms=>{time+=ms;}}),/授权/);
 });
 
+test('Recovery to system does not accept the old Recovery transport as successful Android boot',async()=>{
+  let time=0,index=0;
+  const states=['recovery','recovery','device'];
+  const api={association:association(),adb:{info:async()=>{throw Error('No Android services in Recovery');},list:async()=>({devices:[{serial:'A',state:states[Math.min(index++,2)]}]}),reboot:async()=>{}}};
+  const result=await rebootAndWait(api,{serial:'A',mode:'adb',state:'recovery'},'system',{now:()=>time,delay:async ms=>{time+=ms;}});
+  assert.equal(index,3);assert.equal(result.device.state,'device');assert.equal(result.device.online,true);
+});
+
+test('Android to Recovery requires a Recovery state and marks the returned device connected',async()=>{
+  let time=0,index=0;
+  const states=['device',null,'device','recovery'];
+  const api={association:association(),adb:{info:async()=>({}),list:async()=>{const state=states[Math.min(index++,3)];return {devices:state?[{serial:'A',state}]:[]};},reboot:async()=>{}}};
+  const result=await rebootAndWait(api,{serial:'A',mode:'adb',state:'device'},'recovery',{now:()=>time,delay:async ms=>{time+=ms;}});
+  assert.equal(index,4);assert.equal(result.device.state,'recovery');assert.equal(result.device.online,true);
+});
+
 test('ADB to 9008 accepts a five-second QIL enumeration and preserves the selected model', async () => {
   let time = 0;
   let scanCount = 0;

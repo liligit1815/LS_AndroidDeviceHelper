@@ -1,7 +1,15 @@
 import React,{useState} from 'react';
 import {useRuntime,useDraft} from './runtime.jsx';
-import {Button,Panel,Field,Notice,bytes} from './components.jsx';
+import {Button,Panel,Field,Notice,bytes,Tabs} from './components.jsx';
+import {FastbootPartitions,FastbootAdvanced} from './FastbootAdvanced.jsx';
+import {FastbootBatch} from './FastbootBatch.jsx';
 export function Fastboot(){
+  const {device,setDrafts}=useRuntime();
+  const [page,setPage]=useDraft('fastboot-page',{tab:'flash'});
+  function selectPartition(partition){setDrafts(current=>({...current,[`fastboot:${device?.id}`]:{...(current[`fastboot:${device?.id}`]||{}),partition,custom:true,slot:'current',path:''}}));setPage({tab:'flash'});}
+  return <><Tabs items={[["flash","镜像刷写"],["batch","批量刷写"],["partitions","分区列表"],["advanced","高级操作"]]} value={page.tab} onChange={tab=>setPage({tab})}/>{page.tab==='batch'?<FastbootBatch/>:page.tab==='partitions'?<FastbootPartitions onFlash={selectPartition}/>:page.tab==='advanced'?<FastbootAdvanced/>:<FlashImage/>}</>;
+}
+function FlashImage(){
   const {api,device,busy,pick,confirm,setDialog}=useRuntime();
   const [form,setForm]=useDraft(`fastboot:${device?.id}`,{partition:'boot',custom:false,slot:'current',path:''});const [checking,setChecking]=useState(false),[error,setError]=useState('');
   const reason=!device?'请先选择 Fastboot 设备':device.mode!=='fastboot'?'此功能需要 Fastboot / Fastbootd 设备':!device.online?'设备已离线':'';

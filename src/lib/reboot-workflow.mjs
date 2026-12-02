@@ -14,14 +14,14 @@ export async function rebootAndWait(api,source,target,{modelCode,now=Date.now,de
   const scanTimeoutMs=mode==='edl'?15_000:3_000;
   async function scan(remainingMs=scanTimeoutMs){
     const timeoutMs=Math.min(scanTimeoutMs,remainingMs);
-    if(mode==='adb'){const result=await api.adb.list({timeoutMs});return (result.devices||[]).map(d=>({...d,id:`adb:${d.serial}`,mode:'adb',name:d.model||d.device||d.serial,online:d.state==='device'}));}
+    if(mode==='adb'){const result=await api.adb.list({timeoutMs});return (result.devices||[]).map(d=>({...d,id:`adb:${d.serial}`,mode:'adb',name:d.model||d.device||d.serial,online:['device','recovery'].includes(d.state)}));}
     if(mode==='edl')return (await api.edl.list({timeoutMs})).map(d=>({...d,serial:d.id,id:`edl:${d.id}`,mode:'edl',name:d.port||d.id,online:true}));
     const list=await api.fastboot.list({timeoutMs});return Promise.all(list.map(async d=>({...d,id:`fastboot:${d.serial}`,mode:'fastboot',name:d.serial,online:true,details:await api.fastboot.info(d.serial,{timeoutMs:2000})})));
   }
   let before;
   try{before=await scan();}
   catch(error){throw rebootError(`重启前无法完成 ${mode==='edl'?'9008':mode.toUpperCase()} 设备检测，尚未发送重启命令：${error.message}`,error,'REBOOT_PRECHECK_FAILED');}
-  const details=source.mode==='adb'?await api.adb.info(source.serial):source.mode==='fastboot'?await api.fastboot.info(source.serial):{};
+  const details=source.mode==='adb'?(source.state==='recovery'?{serial:source.serial,product:source.product,usbTopology:source.usbTopology}:await api.adb.info(source.serial)):source.mode==='fastboot'?await api.fastboot.info(source.serial):{};
   if(source.mode==='adb')await api.adb.reboot(source.serial,target,{modelCode});
   else if(source.mode==='fastboot')await api.fastboot.reboot(source.serial,target);
   else throw new Error('此模式暂不支持直接重启，请在设备上操作');
@@ -31,9 +31,9 @@ export async function rebootAndWait(api,source,target,{modelCode,now=Date.now,de
     const deadline=now()+transition.windowMs;
     while(now()<deadline){
       let candidates=[];
-      try{const discovered=await scan(deadline-now());if(!discovered.some(d=>d.serial===source.serial&&(mode!=='adb'||d.state==='device')))sourceDisappeared=true;
+      try{const discovered=await scan(deadline-now());if(!discovered.some(d=>d.serial===source.serial&&(mode!=='adb'||d.state===(source.state||'device'))))sourceDisappeared=true;
         candidates=discovered.filter(d=>source.mode!==mode||sourceDisappeared||mode==='fastboot'&&before.find(b=>b.serial===d.serial)?.details?.mode!==d.details?.mode).filter(d=>!before.some(b=>b.serial===d.serial)||d.serial===source.serial).filter(d=>mode!=='fastboot'||d.details?.mode===(target==='fastbootd'?'fastbootd':'bootloader'));
-        if(mode==='adb')candidates=candidates.filter(d=>sourceDisappeared&&(['device','recovery','unauthorized'].includes(d.state)));
+        if(mode==='adb')candidates=candidates.filter(d=>sourceDisappeared&&([target==='recovery'?'recovery':'device','unauthorized'].includes(d.state)));
         const result=await api.association.resolve({token:transition.token,candidates});
         if(result.status==='matched'){if(result.candidate.state==='unauthorized')throw new Error('设备已重启并重新出现，但需要在手机上确认 USB 调试授权');return {target,device:result.candidate,evidence:result.evidence};}
         if(result.status==='ambiguous')lastReason=result.reason;

@@ -7,9 +7,10 @@ export class TaskConflictError extends Error {
   }
 }
 
-const SLOT_TASK_TYPES = new Set(["apk-install", "fastboot-flash", "edl-flash", "edl-backup", "mirror"]);
+const SLOT_TASK_TYPES = new Set(["apk-install", "fastboot-flash", "fastboot-plan", "adb-partitions-write", "edl-flash", "edl-backup", "mirror"]);
 const isFastbootTask = (type) => String(type).startsWith("fastboot-");
-const adbFileConflict = new Set(["adb-files-read", "adb-files-write", "adb-reboot", "apk-install", "adb-apps-write", "adb-modules-write"]);
+const adbFileConflict = new Set(["adb-files-read", "adb-files-write", "adb-partitions-read", "adb-partitions-write", "adb-reboot", "apk-install", "adb-apps-write", "adb-modules-write", "adb-utility"]);
+const isAdbTask = type => String(type).startsWith("adb-") || type === "apk-install" || type === "mirror";
 
 export class TaskCoordinator {
   constructor({ maxParallel = 5 } = {}) {
@@ -30,6 +31,26 @@ export class TaskCoordinator {
     if (!id || !deviceKey || !type) throw new Error("任务参数不完整");
     if (this.tasks.has(id)) throw new TaskConflictError("任务 ID 已存在", { id });
     const active = this.list();
+    if (type === "firmware-fastboot-plan" && active.some(task => task.type === type)) {
+      throw new TaskConflictError("正在整理批量刷写计划，请等待结束或取消后重试");
+    }
+    if (type === "firmware-sparse" && active.some(task => task.type === type)) {
+      throw new TaskConflictError("当前 Sparse 镜像任务尚未结束，请等待或取消后重试");
+    }
+    if (type === "firmware-super" && active.some(task => task.type === type)) {
+      throw new TaskConflictError("当前 Super 镜像任务尚未结束，请等待或取消后重试");
+    }
+    if (String(type).startsWith("ocdt-") && active.some(task => task.type.startsWith("ocdt-"))) {
+      throw new TaskConflictError("当前 OCDT 文件任务尚未结束，请等待或取消后重试");
+    }
+    if ((type === "adb-server-change" && active.some(task => isAdbTask(task.type))) ||
+        (isAdbTask(type) && active.some(task => task.type === "adb-server-change"))) {
+      throw new TaskConflictError("重启 ADB 服务会中断全部连接，请先结束所有 ADB 和投屏任务");
+    }
+    if ((["adb-utility", "adb-partitions-read", "adb-partitions-write"].includes(type) && active.some(task => task.deviceKey === deviceKey && task.type === "mirror")) ||
+        (type === "mirror" && active.some(task => task.deviceKey === deviceKey && ["adb-utility", "adb-partitions-read", "adb-partitions-write"].includes(task.type)))) {
+      throw new TaskConflictError("设备快捷工具可能改变连接，请先结束当前投屏或快捷操作");
+    }
     if (type.startsWith("payload-") && active.some(task => task.type.startsWith("payload-"))) {
       throw new TaskConflictError("当前固件任务尚未结束，请等待或取消后重试");
     }

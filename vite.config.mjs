@@ -13,6 +13,7 @@ export default defineConfig({
   },
   server: {
     host: "0.0.0.0",
+    watch: { ignored: ["**/external/**", "**/tool/**", "**/release/**"] },
     allowedHosts: ["terminal.local"],
     warmup: {
       clientFiles: ["./src/main.jsx"],

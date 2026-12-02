@@ -13,6 +13,7 @@ import { WindowsUsbDiagnosticsService } from "./core/windows-usb-diagnostics.mjs
 import { closeAllNotifications, closeNotification, forgetNotification, showTrackedNotification } from "./core/notification-lifecycle.mjs";
 import { requireSerial } from "./core/validators.mjs";
 import { inspectModuleZip } from "./core/adb-modules-service.mjs";
+import { getAdbUtility } from "../shared/adb-utilities.js";
 
 const desktopNotifications = new Map();
 
@@ -59,6 +60,128 @@ function publicError(error) {
     sessionEnded: Boolean(error?.sessionEnded),
     modelCode: error?.modelCode ?? null,
     backupCleanup: backupCleanupStatus ? { status: backupCleanupStatus } : null,
+    backup: error?.backup && typeof error.backup.directory === "string" ? {
+      directory: error.backup.directory,
+      accessMode: error.backup.accessMode ?? null,
+      manifestPath: error.backup.manifestPath ?? null,
+      complete: false,
+      cancelled: Boolean(error.backup.cancelled),
+      consistency: error.backup.consistency ?? null,
+      results: Array.isArray(error.backup.results) ? error.backup.results : [],
+      rawprogram: error.backup.rawprogram ?? null,
+      diagnostics: Array.isArray(error.backup.diagnostics) ? error.backup.diagnostics : [],
+    } : null,
+    expansionResult: error?.expansionResult && typeof error.expansionResult.inspectionId === "string" ? {
+      inspectionId: error.expansionResult.inspectionId,
+      inspectionHash: error.expansionResult.inspectionHash ?? null,
+      directory: error.expansionResult.directory ?? null,
+      imagePath: error.expansionResult.imagePath ?? null,
+      partialPath: error.expansionResult.partialPath ?? null,
+      manifestPath: error.expansionResult.manifestPath ?? null,
+      status: error.expansionResult.status,
+      cancelled: Boolean(error.expansionResult.cancelled),
+      bytesWritten: error.expansionResult.bytesWritten ?? 0,
+      expandedSize: error.expansionResult.expandedSize ?? null,
+      cleanup: error.expansionResult.cleanup ?? null,
+      error: error.expansionResult.error ?? null,
+      manifestError: error.expansionResult.manifestError ?? null,
+      warnings: Array.isArray(error.expansionResult.warnings) ? error.expansionResult.warnings : [],
+    } : null,
+    superResult: error?.superResult && ["extract", "build"].includes(error.superResult.operation) ? {
+      operation: error.superResult.operation,
+      inspectionId: error.superResult.inspectionId ?? null,
+      inspectionHash: error.superResult.inspectionHash ?? null,
+      planId: error.superResult.planId ?? null,
+      planHash: error.superResult.planHash ?? null,
+      status: error.superResult.status,
+      cancelled: Boolean(error.superResult.cancelled),
+      directory: error.superResult.directory ?? null,
+      directoryChanged: Boolean(error.superResult.directoryChanged),
+      imagePath: error.superResult.imagePath ?? null,
+      partialPath: error.superResult.partialPath ?? null,
+      manifestPath: error.superResult.manifestPath ?? null,
+      manifestError: error.superResult.manifestError ?? null,
+      format: error.superResult.format ?? null,
+      imageSize: error.superResult.imageSize ?? null,
+      expandedSize: error.superResult.expandedSize ?? null,
+      expandedSha256: error.superResult.expandedSha256 ?? null,
+      partitionVerification: error.superResult.partitionVerification ?? null,
+      error: error.superResult.error ?? null,
+      bytesWritten: error.superResult.bytesWritten ?? (Array.isArray(error.superResult.results) ? error.superResult.results.reduce((sum, row) => sum + (Number.isFinite(row.bytesWritten) ? row.bytesWritten : 0), 0) : 0),
+      results: Array.isArray(error.superResult.results) ? error.superResult.results : [],
+      warnings: Array.isArray(error.superResult.warnings) ? error.superResult.warnings : [],
+      cleanup: error.superResult.cleanup ?? null,
+    } : null,
+    postprocessResult: error?.postprocessResult?.operation === "postprocess" ? {
+      operation: "postprocess",
+      postprocessId: error.postprocessResult.postprocessId ?? null,
+      postprocessHash: error.postprocessResult.postprocessHash ?? null,
+      buildId: error.postprocessResult.buildId ?? null,
+      buildHash: error.postprocessResult.buildHash ?? null,
+      status: error.postprocessResult.status,
+      cancelled: Boolean(error.postprocessResult.cancelled),
+      directory: error.postprocessResult.directory ?? null,
+      directoryChanged: Boolean(error.postprocessResult.directoryChanged),
+      manifestPath: error.postprocessResult.manifestPath ?? null,
+      manifestError: error.postprocessResult.manifestError ?? null,
+      deletedCount: error.postprocessResult.deletedCount ?? 0,
+      movedCount: error.postprocessResult.movedCount ?? 0,
+      results: Array.isArray(error.postprocessResult.results) ? error.postprocessResult.results : [],
+      warnings: Array.isArray(error.postprocessResult.warnings) ? error.postprocessResult.warnings : [],
+      error: error.postprocessResult.error ?? null,
+    } : null,
+    exportResult: error?.exportResult && typeof error.exportResult.planId === "string" ? {
+      planId: error.exportResult.planId,
+      planHash: error.exportResult.planHash ?? null,
+      serial: error.exportResult.serial ?? null,
+      directory: error.exportResult.directory ?? null,
+      directoryChanged: Boolean(error.exportResult.directoryChanged),
+      directoryIdentity: error.exportResult.directoryIdentity ?? null,
+      batPath: error.exportResult.batPath ?? null,
+      runnerPath: error.exportResult.runnerPath ?? null,
+      manifestPath: error.exportResult.manifestPath ?? null,
+      status: error.exportResult.status,
+      cancelled: Boolean(error.exportResult.cancelled),
+      files: Array.isArray(error.exportResult.files) ? error.exportResult.files : [],
+      warnings: Array.isArray(error.exportResult.warnings) ? error.exportResult.warnings : [],
+      cleanup: error.exportResult.cleanup ?? null,
+    } : null,
+    planResult: error?.planResult && typeof error.planResult.planId === "string" ? {
+      planId: error.planResult.planId,
+      planHash: error.planResult.planHash ?? null,
+      serial: error.planResult.serial ?? null,
+      status: error.planResult.status,
+      cancelled: Boolean(error.planResult.cancelled),
+      completed: error.planResult.completed ?? 0,
+      total: error.planResult.total ?? 0,
+      results: Array.isArray(error.planResult.results) ? error.planResult.results : [],
+      phases: Array.isArray(error.planResult.phases) ? error.planResult.phases : [],
+      slotGroups: Array.isArray(error.planResult.slotGroups) ? error.planResult.slotGroups : [],
+      wipeGroups: Array.isArray(error.planResult.wipeGroups) ? error.planResult.wipeGroups : [],
+      formatPreparation: Array.isArray(error.planResult.formatPreparation) ? error.planResult.formatPreparation : [],
+      cleanupWarnings: Array.isArray(error.planResult.cleanupWarnings) ? error.planResult.cleanupWarnings : [],
+    } : null,
+    writeResult: error?.writeResult && typeof error.writeResult.inspectionId === "string" ? {
+      inspectionId: error.writeResult.inspectionId,
+      inspectionHash: error.writeResult.inspectionHash ?? null,
+      serial: error.writeResult.serial ?? null,
+      accessMode: error.writeResult.accessMode ?? null,
+      status: error.writeResult.status,
+      cancelled: Boolean(error.writeResult.cancelled),
+      completed: error.writeResult.completed ?? 0,
+      total: error.writeResult.total ?? 0,
+      results: Array.isArray(error.writeResult.results) ? error.writeResult.results : [],
+      cleanup: error.writeResult.cleanup ?? null,
+      hostCleanup: error.writeResult.hostCleanup ?? null,
+    } : null,
+    rotation: error?.code === "ADB_ROTATION_FAILED" ? {
+      serial: error.serial,
+      user: error.user,
+      mode: error.mode,
+      previous: error.previous,
+      requested: error.requested,
+      rollback: error.rollback,
+    } : null,
     facts,
   };
 }
@@ -258,11 +381,74 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   register(ipcMain, "adb:info", async ({ serial }) => (await registry.adb()).getDeviceInfo(serial));
   register(ipcMain, "adb:resources", async (payload) => (await registry.resources()).snapshot(payload));
   register(ipcMain, "apps:list", async (payload) => (await registry.apps()).list(payload));
+  register(ipcMain, "partitions:scan", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-partitions-read", title: "读取 Root / Recovery 分区", cancellable: true,
+  }, async context => (await registry.partitions()).scan({...payload, signal: context.signal}))));
+  register(ipcMain, "partitions:inspect-backup", async (payload) => (await registry.partitions()).inspectBackup(payload));
+  register(ipcMain, "partitions:backup", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-partitions-read", title: "备份 Root / Recovery 分区", cancellable: true,
+  }, async context => (await registry.partitions()).backup({...payload, ...context}))));
+  register(ipcMain, "partitions:release", async (payload) => {
+    (await registry.partitions()).release(payload);
+    return {released: true};
+  });
+  register(ipcMain, "partitions:inspect-write", protectedOperation(async payload => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-partitions-read", title: "核查分区写入计划", cancellable: true,
+  }, async context => (await registry.partitionWrites()).inspect({...payload, ...context}))));
+  register(ipcMain, "partitions:write", protectedOperation(async payload => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-partitions-write", title: "写入或擦除分区", cancellable: true,
+  }, async context => (await registry.partitionWrites()).execute({...payload, ...context}))));
+  register(ipcMain, "partitions:release-write", async payload => {
+    (await registry.partitionWrites()).release(payload);
+    return {released: true};
+  });
+  register(ipcMain, "recovery:push-zip", protectedOperation(async payload => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-write", title: "传入 Recovery ZIP", cancellable: true,
+  }, async context => (await registry.recoveryFiles()).push({serial: payload.serial, files: payload.files, ...context}))));
+  register(ipcMain, "gpt:scan", protectedOperation(async payload => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-partitions-read", title: "核查物理磁盘 GPT", cancellable: true,
+  }, async context => (await registry.gpt()).scan({...payload, ...context}))));
+  register(ipcMain, "gpt:backup", protectedOperation(async payload => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-partitions-read", title: "备份 GPT 主备表", cancellable: true,
+  }, async context => (await registry.gpt()).backup({...payload, ...context}))));
+  register(ipcMain, "gpt:release", async payload => (await registry.gpt()).release(payload));
+  register(ipcMain, "sparse-image:inspect", async payload => runTracked(registry, {
+    deviceKey: "local:sparse-image", type: "firmware-sparse", title: "检查 Sparse 镜像", cancellable: true,
+  }, async context => (await registry.sparseImage()).inspect({...payload, ...context})));
+  register(ipcMain, "sparse-image:expand", async payload => runTracked(registry, {
+    deviceKey: "local:sparse-image", type: "firmware-sparse", title: "展开 Sparse 镜像", cancellable: true,
+  }, async context => (await registry.sparseImage()).expand({...payload, ...context})));
+  register(ipcMain, "sparse-image:release", async payload => ({released: (await registry.sparseImage()).release(payload)}));
+  register(ipcMain, "super-image:inspect", async payload => runTracked(registry, {
+    deviceKey: "local:super-image", type: "firmware-super", title: "分析 Super 镜像", cancellable: true,
+  }, async context => (await registry.superImage()).inspect({...payload, ...context})));
+  register(ipcMain, "super-image:extract", async payload => runTracked(registry, {
+    deviceKey: "local:super-image", type: "firmware-super", title: "提取 Super 分区", cancellable: true,
+  }, async context => (await registry.superImage()).extract({...payload, ...context})));
+  register(ipcMain, "super-image:prepare-build", async payload => runTracked(registry, {
+    deviceKey: "local:super-image", type: "firmware-super", title: "核查 Super 构造方案", cancellable: true,
+  }, async context => (await registry.superImage()).prepareBuild({...payload, ...context})));
+  register(ipcMain, "super-image:build", async payload => runTracked(registry, {
+    deviceKey: "local:super-image", type: "firmware-super", title: "构造 Super 镜像", cancellable: true,
+  }, async context => (await registry.superImage()).build({...payload, ...context})));
+  register(ipcMain, "super-image:release", async payload => (await registry.superImage()).release(payload));
+  register(ipcMain, "super-image:prepare-postprocess", async payload => runTracked(registry, {
+    deviceKey: "local:super-image", type: "firmware-super", title: "核查构造后整理方案", cancellable: true,
+  }, async context => (await registry.superImage()).preparePostprocess({...payload, ...context})));
+  register(ipcMain, "super-image:execute-postprocess", async payload => runTracked(registry, {
+    deviceKey: "local:super-image", type: "firmware-super", title: "整理 Super 构造来源", cancellable: true,
+  }, async context => (await registry.superImage()).executePostprocess({...payload, ...context})));
   register(ipcMain, "apps:detail", async (payload) => (await registry.apps()).detail(payload));
   register(ipcMain, "apps:act", protectedOperation(async (payload) => runTracked(registry, {
     deviceKey: requireSerial(payload.serial), type: "adb-apps-write", title: "应用管理",
   }, async () => (await registry.apps()).act(payload))));
+  register(ipcMain, "apps:export", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-read", title: "导出设备 APK", cancellable: true,
+  }, async context => (await registry.apps()).exportApks({...payload,...context}))));
   register(ipcMain, "files:list", async (payload) => (await registry.files()).list(payload));
+  register(ipcMain, "files:act", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "adb-files-write", title: "管理设备文件", cancellable: true,
+  }, async context => (await registry.files()).act({...payload,...context}))));
   register(ipcMain, "files:mkdir", protectedOperation(async (payload) => runTracked(registry, {
     deviceKey: requireSerial(payload.serial), type: "adb-files-write", title: "新建设备文件夹",
   }, async () => (await registry.files()).mkdir(payload))));
@@ -301,7 +487,17 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
     }
     return adb.reboot(payload.serial, payload.target);
   })));
-  register(ipcMain, "adb:restart-server", protectedOperation(async (payload) => (await registry.adb()).restartServer(payload)));
+  register(ipcMain, "adb:restart-server", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: "host:adb", type: "adb-server-change", title: "重启 ADB 服务",
+  }, async () => (await registry.adb()).restartServer(payload))));
+  register(ipcMain, "adb:utility", protectedOperation(async (payload) => {
+    const definition = getAdbUtility(payload.action);
+    if (!definition) throw new Error("不支持的设备快捷工具");
+    return runTracked(registry, {
+      deviceKey: definition.scope === "host" ? "host:adb" : requireSerial(payload.serial),
+      type: definition.scope === "host" ? "adb-server-change" : "adb-utility", title: definition.label,
+    }, async () => (await registry.utilities()).execute(payload));
+  }));
 
   register(ipcMain, "apk:inspect", async (payload) => (await registry.apk()).inspect(payload));
   register(ipcMain, "adb:screenshot", protectedOperation(async (payload) => runTracked(registry, {
@@ -326,6 +522,15 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
   register(ipcMain, "payload:status", async ({ requestId }) => (await registry.payload()).status(requestId));
   register(ipcMain, "payload:cancel", async ({ requestId }) => (await registry.payload()).cancel(requestId));
   register(ipcMain, "payload:release", async ({ token }) => (await registry.payload()).release(token));
+  register(ipcMain, "ocdt:analyze", async (payload) => runTracked(registry, {
+    deviceKey: "local:ocdt", type: "ocdt-read", title: "分析 OCDT 镜像", cancellable: true,
+  }, async context => (await registry.ocdt()).analyze({...payload, signal: context.signal})));
+  register(ipcMain, "ocdt:generate", async (payload) => runTracked(registry, {
+    deviceKey: "local:ocdt", type: "ocdt-write", title: "生成 OCDT 镜像", cancellable: true,
+  }, async context => (await registry.ocdt()).generate({...payload, signal: context.signal})));
+  register(ipcMain, "ocdt:clone", async (payload) => runTracked(registry, {
+    deviceKey: "local:ocdt", type: "ocdt-write", title: "完整备份 OCDT", cancellable: true,
+  }, async context => (await registry.ocdt()).clone({...payload, signal: context.signal})));
 
   register(ipcMain, "fastboot:list", async (payload) => {
     const startedAt = Date.now();
@@ -334,7 +539,18 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
     return withWindowsUsbTopologies("fastboot", devices, Number(deadlineMs) - (Date.now() - startedAt));
   });
   register(ipcMain, "fastboot:info", async ({ serial, timeoutMs }) => (await registry.fastboot()).getDeviceInfo(serial, { timeoutMs }));
-  register(ipcMain, "fastboot:inspect-flash", protectedOperation(async (payload) => (await registry.fastboot()).inspectFlash(payload)));
+  register(ipcMain, "fastboot:partitions", async ({ serial }) => runTracked(registry, {
+    deviceKey: requireSerial(serial), type: "fastboot-read", title: "读取 Fastboot 分区",
+  }, async () => (await registry.fastboot()).listPartitions(serial)));
+  register(ipcMain, "fastboot:diagnostics", async ({ serial }) => runTracked(registry, {
+    deviceKey: requireSerial(serial), type: "fastboot-read", title: "读取 Fastboot 诊断信息",
+  }, async () => (await registry.fastboot()).getDiagnostics(serial)));
+  register(ipcMain, "fastboot:action", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "fastboot-action", title: "Fastboot 高级操作",
+  }, async () => (await registry.fastboot()).performAction(payload))));
+  register(ipcMain, "fastboot:inspect-flash", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "fastboot-read", title: "检查 Fastboot 镜像与分区",
+  }, async () => (await registry.fastboot()).inspectFlash(payload))));
   register(ipcMain, "fastboot:flash", protectedOperation(async (payload) => runTracked(registry, {
     deviceKey: payload.serial,
     type: "fastboot-flash",
@@ -345,6 +561,20 @@ export function registerIpcHandlers({ ipcMain, dialog, registry, mainWindow, app
     type: "fastboot-reboot",
     title: `Fastboot 重启至 ${payload.target}`,
   }, async () => (await registry.fastboot()).reboot(payload.serial, payload.target))));
+
+  register(ipcMain, "fastboot-plan:prepare", async (payload) => runTracked(registry, {
+    deviceKey: "local:fastboot-plan", type: "firmware-fastboot-plan", title: "整理批量刷写计划", cancellable: true,
+  }, async context => (await registry.fastbootPlan()).prepare({...payload, ...context})));
+  register(ipcMain, "fastboot-plan:inspect", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "fastboot-read", title: "核查批量刷写设备", cancellable: true,
+  }, async context => (await registry.fastbootPlan()).inspect({...payload, ...context}))));
+  register(ipcMain, "fastboot-plan:execute", protectedOperation(async (payload) => runTracked(registry, {
+    deviceKey: requireSerial(payload.serial), type: "fastboot-plan", title: "执行批量刷写", cancellable: true,
+  }, async context => (await registry.fastbootPlan()).execute({...payload, ...context}))));
+  register(ipcMain, "fastboot-plan:release", async (payload) => (await registry.fastbootPlan()).release(payload));
+  register(ipcMain, "fastboot-plan:export-script", async (payload) => runTracked(registry, {
+    deviceKey: "local:fastboot-plan", type: "firmware-fastboot-plan", title: "导出批量刷写脚本", cancellable: true,
+  }, async context => (await registry.fastbootPlan()).exportScript({...payload, ...context})));
 
   register(ipcMain, "scrcpy:start", protectedOperation(async (payload) => {
     const serial = requireSerial(payload.serial);

@@ -21,7 +21,9 @@ test("every preload invoke channel has exactly one main-process handler", async 
   assert.equal(new Set(exposedChannels).size, exposedChannels.length, "预加载桥存在重复通道");
   assert.equal(new Set(registeredChannels).size, registeredChannels.length, "主进程存在重复处理器");
   assert.deepEqual([...new Set(exposedChannels)].sort(), [...new Set(registeredChannels)].sort());
-  assert.equal(exposedChannels.length, 74);
+  for (const channel of ["adb:utility", "fastboot:partitions", "fastboot:diagnostics", "fastboot:action", "apps:export", "files:act", "ocdt:analyze", "ocdt:generate", "ocdt:clone", "partitions:scan", "partitions:inspect-backup", "partitions:backup", "partitions:release", "partitions:inspect-write", "partitions:write", "partitions:release-write", "fastboot-plan:prepare", "fastboot-plan:inspect", "fastboot-plan:execute", "fastboot-plan:release"]) {
+    assert.ok(exposedChannels.includes(channel), `缺少功能通道 ${channel}`);
+  }
 });
 
 test("notification result event supports both delivery and exact listener cleanup", async () => {

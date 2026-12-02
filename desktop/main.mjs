@@ -56,36 +56,46 @@ function createMainWindow() {
 
 async function requestQuit() {
   if (quitInProgress) return;
-  const activeTasks = registry.coordinator.list();
-  const quitPolicy = evaluateQuitPolicy(activeTasks);
-  if (quitPolicy.action === "wait-for-driver-install") {
-    await dialog.showMessageBox(mainWindow ?? undefined, {
-      type: "info",
-      title: "请等待驱动安装完成",
-      message: quitPolicy.message,
-      detail: "驱动安装器正在以独立系统权限运行。为避免驱动状态损坏，安装结束前不能退出应用。",
-      buttons: ["知道了"],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-    });
-    return;
-  }
-  if (quitPolicy.action === "confirm-force-quit") {
-    const result = await dialog.showMessageBox(mainWindow ?? undefined, {
-      type: "warning",
-      title: "强制终止执行中的任务",
-      message: `当前有 ${quitPolicy.count} 个任务仍在执行。强制退出可能导致设备异常。`,
-      detail: "刷写和备份任务不可安全取消。仅在明确接受风险后强制退出。",
-      buttons: ["取消", "强制退出"],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-    });
-    if (result.response !== 1) return;
-  }
   quitInProgress = true;
   try {
+    const activeTasks = registry.coordinator.list();
+    const quitPolicy = evaluateQuitPolicy(activeTasks);
+    if (quitPolicy.action === "wait-for-driver-install") {
+      await dialog.showMessageBox(mainWindow ?? undefined, {
+        type: "info",
+        title: "请等待驱动安装完成",
+        message: quitPolicy.message,
+        detail: "驱动安装器正在以独立系统权限运行。为避免驱动状态损坏，安装结束前不能退出应用。",
+        buttons: ["知道了"],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      return;
+    }
+    if (quitPolicy.action === "wait-for-device-write") {
+      await dialog.showMessageBox(mainWindow ?? undefined, {
+        type: "info",
+        title: "请等待当前设备步骤完成",
+        message: quitPolicy.message,
+        detail: "可在任务栏请求取消后续步骤。当前写入、回读校验或模式切换结束前，应用会保持运行；关闭主窗口可收起到托盘。",
+        buttons: ["知道了"], defaultId: 0, cancelId: 0, noLink: true,
+      });
+      return;
+    }
+    if (quitPolicy.action === "confirm-force-quit") {
+      const result = await dialog.showMessageBox(mainWindow ?? undefined, {
+        type: "warning",
+        title: "强制终止执行中的任务",
+        message: `当前有 ${quitPolicy.count} 个任务仍在执行。强制退出可能导致设备异常。`,
+        detail: "刷写和备份任务不可安全取消。仅在明确接受风险后强制退出。",
+        buttons: ["取消", "强制退出"],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      if (result.response !== 1) return;
+    }
     const shutdown = await registry.shutdown();
     if (shutdown.remaining.length > 0 || shutdown.pendingTasks.length > 0) {
       dialog.showErrorBox("无法安全退出", `仍有 ${shutdown.remaining.length} 个工具进程、${shutdown.pendingTasks.length} 个任务清理流程尚未结束。应用将保持运行，以免留下不完整备份或刷写状态。`);
@@ -97,7 +107,8 @@ async function requestQuit() {
     app.quit();
   } catch (error) {
     dialog.showErrorBox("终止任务失败", error?.message || String(error));
-    quitInProgress = false;
+  } finally {
+    if (!allowQuit) quitInProgress = false;
   }
 }
 
@@ -155,7 +166,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", (event) => {
-  if (allowQuit || quitInProgress || !registry) return;
+  if (allowQuit || !registry) return;
   event.preventDefault();
-  void requestQuit();
+  if (!quitInProgress) void requestQuit();
 });

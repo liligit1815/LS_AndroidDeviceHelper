@@ -8,6 +8,9 @@
 
 ## Release version tracking
 
+- 2026-10-04 scope update: the user requests complete VioletToolBox functional parity and further expansion of LS_AndroidDeviceHelper. Earlier exclusions of brand tools and boot patching no longer define this iteration. Track every feature against the source inventory in `docs/violet-feature-inventory.md` and the parity matrix; do not equate a button, mock, or dependency placeholder with completion. Preserve existing device identity, storage verification, task binding, and Windows 11 requirements.
+- The updated visual direction is Miuix component behavior adapted to the existing React desktop application with an ice-blue palette, rounded grouped cards, clear state explanations, searchable functions, and progressive disclosure of advanced options. Keep the horizontal device tabs and persistent task rail. Native Compose Miuix is not a React dependency; document the component correspondence honestly.
+
 - Every updated release delivered to the user must increment the application version, including test installers. Never distribute changed contents under a previously delivered version number.
 - Windows releases must bundle only the user-provided OPLUS Driver 3.2.1 installer for drivers and automatically run it during app installation. Remove the previous separate Google, Qualcomm userspace/WinUSB, QDLoader and Qualcomm-Driver packages from Windows artifacts. The Windows settings page must offer one OPLUS driver entry. Driver scope includes ADB, Fastboot and traditional 9008 COM; do not bulk uninstall unrelated Windows driver-store packages.
 - Use `package.json` as the version source of truth; keep the root versions in `package-lock.json` synchronized. UI version labels and installer filenames must derive from this version, never hardcode a separate display version.

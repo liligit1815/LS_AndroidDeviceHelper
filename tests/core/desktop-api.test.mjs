@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DISCOVERY_PARTIAL_EVENT, discoverDevices, selectPreferredDiscoveredDevice } from "../../src/lib/desktop-api.js";
+import { DISCOVERY_PARTIAL_EVENT, discoverDevices, selectPreferredDiscoveredDevice, loadDeviceDetails } from "../../src/lib/desktop-api.js";
+import {adbDeviceProblem,partitionAccessProblem,deviceModeLabel} from '../../src/lib/device-capabilities.mjs';
 
 const devices = Object.freeze([
   { id: "adb:ADB-A", serial: "ADB-A", mode: "adb", usbTopology: "1-2" },
@@ -73,4 +74,20 @@ test("device discovery reports a failed source after presenting successful parti
   }, { onPartial: (partial) => partials.push(partial) });
   assert.equal(partials.length, 3);
   assert.deepEqual(result.errors, [{ source: "fastboot", code: "ENOENT", category: null, message: "fastboot unavailable" }]);
+});
+
+test('Recovery discovery is connected without granting Android application capabilities or claiming TWRP',async()=>{
+  const result=await discoverDevices({adb:{list:async()=>({devices:['device','recovery','sideload','unauthorized','offline'].map(state=>({serial:state,state}))})},fastboot:{list:async()=>[]},edl:{list:async()=>[]}});
+  const recovery=result.devices.find(device=>device.state==='recovery');
+  assert.deepEqual(result.devices.filter(device=>device.online).map(device=>device.serial),['device','recovery']);
+  assert.equal(deviceModeLabel(recovery),'Recovery');
+  assert.match(adbDeviceProblem(recovery),/Android/);
+  assert.equal(partitionAccessProblem(recovery,'recovery'),'');
+  assert.match(partitionAccessProblem(recovery,'su'),/Recovery/);
+  const android=result.devices.find(device=>device.state==='device');
+  assert.equal(adbDeviceProblem(android),'');
+  assert.match(partitionAccessProblem(android,'recovery'),/重启到 Recovery/);
+  assert.equal(partitionAccessProblem(android,'su'),'');
+  for(const device of result.devices.filter(device=>!device.online))assert.ok(partitionAccessProblem(device,'recovery'));
+  assert.deepEqual(await loadDeviceDetails(recovery,{adb:{info:()=>{throw Error('Android info must not run in Recovery');}}}),{serial:'recovery',mode:'recovery',product:null});
 });
