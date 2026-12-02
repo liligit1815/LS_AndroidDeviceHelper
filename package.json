@@ -1,7 +1,7 @@
 {
   "name": "ls-android-device-helper",
   "productName": "AndroidDrviceHelper",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "面向 Windows 11 x64 的安卓设备助手，支持 ADB 文件与应用管理、投屏、Fastboot 与高通 9008 刷写、Root 模块管理和 OTA 镜像提取。",
   "author": "LS AndroidDeviceHelper",
   "private": true,

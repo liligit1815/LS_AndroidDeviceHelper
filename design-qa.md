@@ -840,3 +840,11 @@ final result: passed
 - 同步 Programmer 候选矩阵后，相关 8 项检查通过；重新生成最终安装器并通过启动复测。NSIS 包内容、应用归档、内置 Programmer、OPLUS、Payload、定制 QIL 二进制及全部四份补丁摘要核对通过，日志 `release/1.0.8-package-verify.log`。
 - 安装包：`release/AndroidDrviceHelper-1.0.8-Windows-x64-Setup.exe`。
 - SHA-256：`aeee3685f2a0263ca5366f25966276a046899cc9d6e77046bdd888b62fb02d79`。
+
+## 1.0.9 — Windows 11 x64 安装包 — 2026-12-02
+
+- 使用 Electron 44.0.0 和 electron-builder 26.15.3 从本版源码构建 x64 NSIS 安装包。安装器文件版本和应用归档版本均为 1.0.9。
+- 从 NSIS 安装包抽取并核对应用归档、OPLUS 驱动安装器、Payload 提取器和定制 QIL。通过 Programmer、Recovery 资源及第三方工具摘要检查，日志位于 `external/validation/release-1.0.9/nsis.log`。
+- 严格模式运行核心和网页预览测试，826 项通过，零失败、零跳过。Super 的 17 项 Electron 主进程 IPC 检查通过。打包程序使用独立配置在 Windows 启动，首次引导、桥接和界面资源检查通过。
+- 本次未运行安装升级或重装驱动，也未在手机上刷写分区。安装器本身未签名。
+- 安装包 `AndroidDrviceHelper-1.0.9-Windows-x64-Setup.exe` 共 186,479,267 字节。SHA-256 为 `f2cb5e796782d60a5b50dba0457e278536cbafcea2ccbb6a49de1d179b33d85e`。
