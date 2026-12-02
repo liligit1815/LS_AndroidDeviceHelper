@@ -99,13 +99,13 @@ const input = await importSuperDefinition({
 
 `super_meta` 的 path/size 声明会验证字段与数值，并发 `SUPER_DEFINITION_VENDOR_METADATA_NOT_REUSED` 警告。没有解析其实际二进制，不能将兼容默认 65536/2/4096 称为实测厂商 geometry；也不保证重建 extent 排列、元数据字节与 vendor 原图相同。单设备、默认标准布局和 readonly/普通属性的边界需要保留在功能矩阵中。设备写入、厂商变体判断、多个块设备与槽位属性本轮未实现。
 
-## V109 尚未接入的附加功能
+## V109 构造后的可选文件整理
 
 参考 `MainWindow.xaml.cs:21529` 的“清理残留文件”只在打包返回成功后运行：从输出 IMAGES 顶层删除所有 my 开头的文件和目录（目录递归），并删除名称/文件基名在 maker.ProcessedPartitions 中的项目；只特别保留 super.img。ProcessedPartitions 是遍历过的定义分区名，不等于实际成功读入的镜像列表，因此不能将其误述成严格删除“已用镜像”。
 
 `:21599` 的“过滤多余 XML”不解析 XML：仅将输出 IMAGES 顶层匹配 `rawprogram*_BLANK_GPT.xml` 与 `rawprogram*_WIPE_PARTITIONS.xml` 的文件移到桌面“擦除与重构LUN”目录，目标同名时先删除再移动。XAML 9013/9014 两项都没有默认勾选。
 
-本导入器不会进行这些删除或移动。未来若补齐，需单独展示实际路径、处理清单、成功前提和冲突结果；不能因本地 Super 导入/构造完成就宣称这两个附加项已完成。
+定义导入只读取来源文件。成功构造 Super 后，可以在固件页面分别勾选清理和 XML 搬移，核对逐项清单后执行。被选中的目录按已核对的条目逐项清理，XML 保存到用户所选目录下的新子目录。详情见[本地 Super 镜像服务](super-image-service.md)。
 
 ## 本机验证
 

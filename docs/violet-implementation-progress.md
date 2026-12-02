@@ -136,7 +136,11 @@ Root 分区读取也已接入 ADB 工作台：先枚举 `su` 可读的 by-name �
 - 最终真实 Electron 主进程 IPC **17/17** 通过，报告 `external/validation/super-image-ipc-2026-10-04T16-12-17-885Z-288a0765.json`。实际服务与本地文件执行 raw/Sparse 构造、slot 0/1 分析/提取、摘要/过期/释放、源变化、空间不足、取消后完整/部分/待执行记录、互斥和 shutdown。设备工具请求为 0，任务/控制器/在途/服务计划与检查缓存全部归零，测试目录身份核对后移除；仅捕获真实主进程注册回调，不是 renderer/preload 跨进程 E2E。
 - 最终全量回归 **805 项：791 通过、4 失败、10 跳过**，日志 `external/validation/core-tests-super.log`。失败仍为 `qil.test.mjs:1174`、`services.test.mjs:933/951/972` 创建 Windows symlink fixture 时 EPERM；没有弱化断言或修改系统权限。生产构建 6262 模块通过，Sites **4/4**，diff --check 通过；保留所需 Sites 输出。参考仓库再次同步确认 main 无修改，HEAD 仍为 `4018e635ab7846556f9861711de7e5cd47464b5c`。
 - 浏览器检查了真实生产页的空状态、元数据说明、方向键切换、无桌面桥禁用和两种宽度。另在 `external/validation/super-ui-render-lkCa52` 生成 8 MiB 人工样本，真实服务完成 Sparse 构造、重分析、三分区提取，并捕捉取消后 `[completed, cancelled, pending]` 记录；这些真实记录在明确标识的隔离 React harness 检查路径、补零、空分区、回读校验与取消状态。不是生产页假设备注入，也不是 renderer/preload 跨进程 E2E。截图 `ui-new/18-super-build-narrow.jpg`、`19-super-build-desktop.jpg`、`21-super-cancel-result-fixture.png`、`22-super-extract-result-fixture.png`；控制台 error 为空，验证后恢复默认 viewport 并关闭隔离页。
-- V109 **仍未完整覆盖**：参考“清理残留文件”会删除输入镜像和 my* 项，“筛选 XML”会搬移特定 XML 并覆盖桌面同名文件；这两个附加流程尚未实现，详见 [定义导入文档](super-definition-source.md)。完整厂商固件、跨进程交互、安装包及真机兼容仍待验收；未生成新版安装器、未改变 1.0.8 发布版本、未执行设备命令。
+- 截至 2026-10-05，V109 的清理与 XML 搬移尚待实现。
+
+## 2026-12-02 Super 构造后整理复核
+
+当前源码已接入这两项可选操作。Windows 测试覆盖了执行前取消后重新审阅、执行中取消、部分完成时保留结果、构造凭据失效后的页面状态。完整厂商固件兼容性仍需单独验收。[Super 服务文档](super-image-service.md)
 
 ## 仍需完成
 

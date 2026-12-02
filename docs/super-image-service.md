@@ -4,6 +4,8 @@
 
 ## 能力与范围
 
+- 构造成功且来源 `IMAGES` 目录可用时，可选择清理残留文件或搬移指定的 rawprogram XML。两项默认关闭，执行前会列出来源路径和处理方式。执行开始前取消可以重新审阅。执行开始后，任务结果记录已删除、已移动、仅复制及未执行的条目，再次使用同一凭据会被拒绝。
+
 - 分析完整 raw 或 Android Sparse Super，明确选择 metadata slot，保留每份 geometry、metadata 主备副本的真实校验状态。
 - 从所选 slot 的 LINEAR/ZERO extents 按实际顺序提取 raw 分区；ZERO 明确写零，零长度分区生成真正的零字节文件。
 - 读取用户指定 `super_def` 与固件根目录，验证每幅来源镜像，预演组容量、分区容量和物理布局，生成完整 raw 或 Sparse Super。

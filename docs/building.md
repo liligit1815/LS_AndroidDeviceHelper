@@ -16,7 +16,7 @@ npm run dev
 
 `npm test` 先构建网页，再运行核心测试和 Sites 输出检查。`npm run test:core` 可单独执行核心测试。缺少真实二进制或安装包时，相应检查显示 `SKIP` 和缺失路径。解析、权限、任务、IPC 和模拟服务测试可在仅安装 npm 依赖的环境中执行。
 
-QFIL 镜像路径和工具目录迁移测试会在临时目录创建符号链接。在 Windows 上运行这些用例需要当前进程具有创建符号链接的权限。若日志显示 `EPERM: operation not permitted, symlink`，测试在准备样本时就已中止。
+QFIL 镜像路径和工具目录迁移测试会在临时目录创建真实链接。在 Windows 上，目录别名使用 NTFS 目录联接。文件符号链接若因权限不足而无法创建，测试会通过目录联接指向同一外部文件，继续检查路径边界。
 
 ## Windows 打包输入
 
@@ -56,7 +56,7 @@ npm run verify:win-renderer
 
 正式界面的隔离检查可在网页构建后运行 `node scripts/check-r5-ui.cjs --built --fixtures`。它使用测试替身检查页面和校验状态，不代表真实设备通信已经通过。
 
-需要执行包括本地工具和解包安装包在内的全部测试时，先完成资源准备和打包，然后在 PowerShell 中运行：
+运行全部集成测试时，先准备表中的测试 APK 和工具资源，运行 `npm run prepare:tools -- --platform=win32-x64`，再用 `npm run dist:dir` 从当前源码生成 `release/win-unpacked/`。测试会读取其中的 `resources/app.asar` 和配套工具。使用 PowerShell 开启严格模式：
 
 ```powershell
 $env:LSADH_REQUIRE_RESOURCES = '1'

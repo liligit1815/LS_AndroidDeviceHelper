@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mergeRunningTasks,taskErrorState,taskProgressText,taskResultState} from '../../src/lib/production-tasks.mjs';
 
+test('Super postprocessing reports cancellation and preserves partial outcomes in task history',()=>{
+  const partial={operation:'postprocess',status:'partial',results:[{status:'deleted'},{status:'pending'}]};
+  assert.equal(taskResultState(partial),'partial');
+  assert.equal(taskErrorState({postprocessResult:partial}),'partial');
+  assert.equal(taskErrorState({postprocessResult:{...partial,status:'cancelled',cancelled:true}}),'cancelled');
+  assert.equal(taskErrorState({code:'SUPER_POSTPROCESS_CANCELLED'}),'cancelled');
+  assert.equal(taskErrorState({postprocessResult:{status:'failed',deletedCount:0}}),'failed');
+});
+
 test('Super outcomes distinguish blocked plans, completed partitions, cancellation and verification progress',()=>{
   assert.equal(taskResultState({canExtract:false}),'failed');
   assert.equal(taskResultState({canBuild:false}),'failed');

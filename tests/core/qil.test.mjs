@@ -3,7 +3,8 @@ import { resourceTest } from "../helpers/resource-test.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { linkExternalFile } from "../helpers/link-fixture.mjs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1177,8 +1178,8 @@ test("QFIL package inspection blocks image links that escape the selected direct
   try {
     const outsideImage = path.join(outside, "boot.img");
     await writeFile(outsideImage, Buffer.alloc(512));
-    await symlink(outsideImage, path.join(temp, "boot.img"));
-    await writeFile(path.join(temp, "rawprogram0.xml"), `<?xml version="1.0"?><data><program filename="boot.img" label="boot" physical_partition_number="0" start_sector="10" num_partition_sectors="1" SECTOR_SIZE_IN_BYTES="512" /></data>`);
+    const {relativeFile} = await linkExternalFile(outsideImage, temp);
+    await writeFile(path.join(temp, "rawprogram0.xml"), `<?xml version="1.0"?><data><program filename="${relativeFile}" label="boot" physical_partition_number="0" start_sector="10" num_partition_sectors="1" SECTOR_SIZE_IN_BYTES="512" /></data>`);
     await assert.rejects(() => inspectQfilPackage(temp), /指向目录外部/);
   } finally {
     await rm(temp, { recursive: true, force: true });

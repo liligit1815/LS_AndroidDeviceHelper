@@ -42,7 +42,7 @@ export function SuperPostprocess({build,onBusyChange=()=>{}}){
     const payload={buildId:build.buildId,buildHash:build.buildHash,cleanup:form.cleanup,filterXml:form.filterXml,xmlOutputDirectory:form.xmlOutputDirectory};
     busy(true);setForm({error:'',plan:null,planVisit:null});
     try{const value=await run('核查构造后整理方案',null,()=>api.superImage.preparePostprocess(payload),'核对成功构造凭据、来源快照和每一个待处理文件');setForm({plan:value,planVisit:visit});}
-    catch(error){setForm({error:error.message});}finally{busy(false);}
+    catch(error){setForm({error:error.message,consumed:error.code==='SUPER_POSTPROCESS_TOKEN'});}finally{busy(false);}
   }
   function execute(){
     if(!ready)return;
@@ -55,9 +55,17 @@ export function SuperPostprocess({build,onBusyChange=()=>{}}){
       '仅执行刚才审阅的文件清单；取消不会撤销已经完成的删除或移动。执行凭据使用一次，失败或取消后也不能重放。',
     ].join('\n\n'),operation:async()=>{
       busy(true);setForm({error:'',result:null,planVisit:null});
-      try{const result=await api.superImage.executePostprocess(payload);setForm({result});return result;}
-      catch(error){setForm({error:error.message,result:error.postprocessResult||null});throw error;}
-      finally{setForm({consumed:true});busy(false);}
+      try {
+        const result=await api.superImage.executePostprocess(payload);
+        setForm({result,consumed:true});
+        return result;
+      } catch(error) {
+        const result=error.postprocessResult||null;
+        setForm({error:error.message,result,consumed:Boolean(result),plan:null});
+        throw error;
+      } finally {
+        busy(false);
+      }
     }});
   }
   return <>
@@ -70,7 +78,7 @@ export function SuperPostprocess({build,onBusyChange=()=>{}}){
       <p className="field-help">移动 IMAGES 顶层的 rawprogram*_BLANK_GPT.xml 和 rawprogram*_WIPE_PARTITIONS.xml。只按文件名筛选，不改变 XML 内容。</p>
       {form.filterXml&&<Field label="XML 保存目录"><div className="button-row"><input readOnly value={form.xmlOutputDirectory} placeholder="选择固件来源目录之外的文件夹"/><Button icon={IconFolderOpen} disabled={locked} onClick={choose}>选择目录</Button></div><small>会新建独立结果目录，保留已有同名文件。</small></Field>}
       <Button icon={IconFileSearch} disabled={locked||!form.cleanup&&!form.filterXml||form.filterXml&&!form.xmlOutputDirectory} onClick={prepare}>{form.pending?'正在处理…':'查看整理方案'}</Button>
-      {form.consumed&&<p className="field-help">本次整理凭据已使用。再次整理需要重新成功构造；请先核对下方结果和保留文件。</p>}
+      {form.consumed&&<p className="field-help">当前构造凭据已用或已失效。再次整理需要重新构造 Super。</p>}
       {form.error&&<Notice><span role="alert">{form.error}</span></Notice>}
     </MiuixCard>
     {plan&&!form.consumed&&<MiuixCard title="核对待整理清单" description={`方案有效至 ${new Date(plan.expiresAt).toLocaleTimeString()}，仅可执行一次。`}>

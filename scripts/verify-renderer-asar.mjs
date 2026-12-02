@@ -41,7 +41,8 @@ export const REQUIRED_RENDERER_MARKERS = Object.freeze([
   "目标设备：",
   "当前模式不支持",
   "最后更新",
-  "正在取消并清理临时文件",
+  "正在结束任务",
+  ".tasks.cancel(",
   "不完整备份清理",
   "已检测到完整分区后缀，槽位选择已禁用",
   "OPLUS Driver 3.2.1"

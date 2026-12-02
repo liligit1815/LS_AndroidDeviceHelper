@@ -3,6 +3,7 @@ export function taskResultState(result){
   const records=Array.isArray(result?.results)?result.results:[];
   if(records.some(record=>record.status==='uncertain'))return 'partial';
   if(result?.cancelled)return 'cancelled';
+  if(result?.operation==='postprocess'&&result.status==='partial')return 'partial';
   if(result?.canExecute===false||result?.canInspect===false||result?.canBackup===false||result?.canExpand===false||result?.canExtract===false||result?.canBuild===false)return 'failed';
   if(result?.rawprogram?.requested&&result.rawprogram.status!=='generated')return 'partial';
   const failed=records.filter(record=>['failed','cancelled','incomplete'].includes(record.status));
@@ -14,6 +15,8 @@ function sameTask(task,backend){
   return task.target?.serial?task.target.serial===backend.deviceKey:localTarget(backend.deviceKey)&&task.title===backend.title;
 }
 export function taskErrorState(error){
+  if(error?.code==='SUPER_POSTPROCESS_CANCELLED'||error?.postprocessResult?.cancelled)return 'cancelled';
+  if(error?.postprocessResult?.status==='partial')return 'partial';
   if(error?.writeResult?.results?.some(item=>item.status==='uncertain'))return 'partial';
   if(error?.name==='AbortError'||error?.planResult?.cancelled||error?.writeResult?.cancelled||error?.expansionResult?.cancelled||error?.exportResult?.cancelled||error?.superResult?.cancelled||['COMMAND_ABORTED','PAYLOAD_CANCELLED','OCDT_CANCELLED','ADB_PARTITIONS_CANCELLED','ADB_PARTITION_WRITE_CANCELLED','ADB_RECOVERY_FILES_CANCELLED','ADB_GPT_CANCELLED','SPARSE_IMAGE_CANCELLED','SUPER_IMAGE_CANCELLED','FASTBOOT_PLAN_CANCELLED','FASTBOOT_EXPORT_CANCELLED'].includes(error?.code))return 'cancelled';
   return error?.code==='ADB_AUTO_LAUNCH_FAILED'||error?.backup?.results?.some(item=>item.status==='completed')||error?.superResult?.results?.some(item=>item.status==='completed')||error?.planResult?.results?.some(item=>item.status==='success')||error?.writeResult?.results?.some(item=>item.status==='success')?'partial':'failed';

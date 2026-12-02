@@ -108,7 +108,7 @@ resourceTest("Windows unpacked release contains all 35 verified Programmer artif
 });
 
 test("release verification proves packaged renderer gates and scrcpy first-frame handling", async () => {
-  for (const marker of ["欢迎使用 AndroidDrviceHelper", "ls-android-devicehelper.onboarding", "我已明确该工具的风险，仍执意使用本工具", "文件管理", "软件管理", "安装 APK", "无线调试", "投屏参数", "硬件校验", "模块管理", "Payload", "迁移工具目录", "处理 ADB 离线", "原目标设备已离线或模式变化，请重新检查", "目标设备：", "当前模式不支持", "最后更新", "正在取消并清理临时文件", "不完整备份清理", "已检测到完整分区后缀，槽位选择已禁用", "OPLUS Driver 3.2.1"]) assert.ok(REQUIRED_RENDERER_MARKERS.includes(marker), marker);
+  for (const marker of ["欢迎使用 AndroidDrviceHelper", "ls-android-devicehelper.onboarding", "我已明确该工具的风险，仍执意使用本工具", "文件管理", "软件管理", "安装 APK", "无线调试", "投屏参数", "硬件校验", "模块管理", "Payload", "迁移工具目录", "处理 ADB 离线", "原目标设备已离线或模式变化，请重新检查", "目标设备：", "当前模式不支持", "最后更新", "正在结束任务", ".tasks.cancel(", "不完整备份清理", "已检测到完整分区后缀，槽位选择已禁用", "OPLUS Driver 3.2.1"]) assert.ok(REQUIRED_RENDERER_MARKERS.includes(marker), marker);
   for (const marker of ["SCRCPY_FIRST_FRAME_TIMEOUT", "Texture:"]) {
     assert.ok(REQUIRED_DESKTOP_MARKERS.includes(marker), marker);
   }

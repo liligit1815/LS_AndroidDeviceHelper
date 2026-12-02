@@ -59,7 +59,28 @@ export function RuntimeProvider({children}) {
     const startedAt=new Date().toISOString();
     setTasks(current=>[{id,title,target:snapshot,status:'running',startedAt,details,logs:[details].filter(Boolean)},...current]);
     try {const result=await operation();const status=resultState(result);setTasks(current=>current.map(t=>t.id===id?{...t,status,result,endedAt:new Date().toISOString(),logs:[...t.logs,JSON.stringify(result,null,2)]}:t));notifyTask({id,title,target:snapshot,status,logs:[details,JSON.stringify(result,null,2)]});return result;}
-    catch(e){setTasks(current=>current.map(t=>t.id===id?{...t,status:taskErrorState(e),endedAt:new Date().toISOString(),logs:[...t.logs,e.message,e.code&&`错误代码：${e.code}`,e.exitCode!=null&&`工具退出码：${e.exitCode}`,e.stdout&&`标准输出：${e.stdout}`,e.stderr&&`错误输出：${e.stderr}`,e.output,e.facts&&`检测到的硬件信息（不代表已获得读写授权）：${JSON.stringify(e.facts,null,2)}`,e.backup&&`备份结果与清单：${JSON.stringify(e.backup,null,2)}`,e.exportResult&&`脚本导出结果与保留文件：${JSON.stringify(e.exportResult,null,2)}`,e.planResult&&`批量刷写执行记录：${JSON.stringify(e.planResult,null,2)}`,e.writeResult&&`分区写入执行记录：${JSON.stringify(e.writeResult,null,2)}`,e.expansionResult&&`镜像展开结果：${JSON.stringify(e.expansionResult,null,2)}`,e.superResult&&`Super 处理结果：${JSON.stringify(e.superResult,null,2)}`,e.rotation&&`旋转设置与恢复记录：${JSON.stringify(e.rotation,null,2)}`,e.backupCleanup&&`不完整备份清理：${JSON.stringify(e.backupCleanup)}`].filter(Boolean)}:t));notifyTask({id,title,target:snapshot,status:taskErrorState(e),logs:[details,e.message,e.output,e.stdout,e.stderr,e.exportResult&&JSON.stringify(e.exportResult,null,2),e.planResult&&JSON.stringify(e.planResult,null,2),e.writeResult&&JSON.stringify(e.writeResult,null,2),e.expansionResult&&JSON.stringify(e.expansionResult,null,2),e.superResult&&JSON.stringify(e.superResult,null,2),e.rotation&&JSON.stringify(e.rotation,null,2)].filter(Boolean)});throw e;}
+    catch(e){
+      const status=taskErrorState(e);
+      const log=[
+        e.message,
+        e.code&&`错误代码：${e.code}`,
+        e.exitCode!=null&&`工具退出码：${e.exitCode}`,
+        e.stdout&&`标准输出：${e.stdout}`,e.stderr&&`错误输出：${e.stderr}`,e.output,
+        e.facts&&`检测到的硬件信息（不代表已获得读写授权）：${JSON.stringify(e.facts,null,2)}`,
+        e.backup&&`备份结果与清单：${JSON.stringify(e.backup,null,2)}`,
+        e.exportResult&&`脚本导出结果与保留文件：${JSON.stringify(e.exportResult,null,2)}`,
+        e.planResult&&`批量刷写执行记录：${JSON.stringify(e.planResult,null,2)}`,
+        e.writeResult&&`分区写入执行记录：${JSON.stringify(e.writeResult,null,2)}`,
+        e.expansionResult&&`镜像展开结果：${JSON.stringify(e.expansionResult,null,2)}`,
+        e.superResult&&`Super 处理结果：${JSON.stringify(e.superResult,null,2)}`,
+        e.postprocessResult&&`Super 整理结果：${JSON.stringify(e.postprocessResult,null,2)}`,
+        e.rotation&&`旋转设置与恢复记录：${JSON.stringify(e.rotation,null,2)}`,
+        e.backupCleanup&&`不完整备份清理：${JSON.stringify(e.backupCleanup)}`,
+      ].filter(Boolean);
+      setTasks(current=>current.map(t=>t.id===id?{...t,status,endedAt:new Date().toISOString(),logs:[...t.logs,...log]}:t));
+      notifyTask({id,title,target:snapshot,status,logs:[details,...log].filter(Boolean)});
+      throw e;
+    }
     finally{pending.current.delete(lock);}
   }
   function confirm({title,target=device,details,risk=false,operation,onSuccess,onSettled}) {

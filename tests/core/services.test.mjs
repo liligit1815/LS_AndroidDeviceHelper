@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { linkDirectory, linkExternalFile } from "../helpers/link-fixture.mjs";
 import os from "node:os";
 import path from "node:path";
 import { EventEmitter, once } from "node:events";
@@ -934,14 +935,15 @@ test("tool migration blocks symbolic links in the source directory", async () =>
   const temp = await mkdtemp(path.join(os.tmpdir(), "adh-tool-migration-source-link-"));
   const source = path.join(temp, "source");
   const target = path.join(temp, "target");
-  const outside = path.join(temp, "outside.bin");
-  await mkdir(source, { recursive: true });
-  await writeFile(outside, "outside");
-  await symlink(outside, path.join(source, "linked.bin"));
   try {
+    const outside = path.join(temp, "outside", "linked.bin");
+    await mkdir(source);
+    await mkdir(path.dirname(outside));
+    await writeFile(outside, "outside");
+    const {linkName} = await linkExternalFile(outside, source);
     await assert.rejects(
       () => buildToolMigrationPlan({ sourceRoot: source, targetRoot: target }),
-      (error) => error.code === "MIGRATION_UNSAFE_SOURCE_LINK" && error.relativePath === "linked.bin",
+      (error) => error.code === "MIGRATION_UNSAFE_SOURCE_LINK" && error.relativePath === linkName,
     );
   } finally {
     await rm(temp, { recursive: true, force: true });
@@ -957,8 +959,8 @@ test("tool migration blocks target links before they can redirect writes", async
   await mkdir(target, { recursive: true });
   await mkdir(outside, { recursive: true });
   await writeFile(path.join(source, "bin", "adb"), "new");
-  await symlink(outside, path.join(target, "bin"));
   try {
+    await linkDirectory(outside, path.join(target, "bin"));
     await assert.rejects(
       () => buildToolMigrationPlan({ sourceRoot: source, targetRoot: target }),
       (error) => error.code === "MIGRATION_UNSAFE_TARGET_LINK" && error.relativePath === path.join("bin", "adb"),
@@ -975,8 +977,8 @@ test("tool migration rejects a canonical alias of the current tool directory", a
   const alias = path.join(temp, "alias");
   await mkdir(source, { recursive: true });
   await writeFile(path.join(source, "adb"), "tool");
-  await symlink(source, alias, "dir");
   try {
+    await linkDirectory(source, alias);
     await assert.rejects(
       () => buildToolMigrationPlan({ sourceRoot: source, targetRoot: alias }),
       /目标目录不能与当前工具目录相同/,
