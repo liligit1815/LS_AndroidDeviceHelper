@@ -253,7 +253,6 @@ export class SuperImageService {
     const id = randomUUID(), controller = new AbortController(), active = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
     this.controllers.set(id, controller);
     const promise = Promise.resolve().then(() => { abort(active); return operation(active); }).catch(error => {
-      if (error.code?.startsWith('SUPER_POSTPROCESS_')) throw error;
       if (active.aborted && (error.name === 'AbortError' || error.code === 'ABORT_ERR')) { const cancelled = Object.assign(fail('CANCELLED', 'Super 镜像任务已取消', error), {name: 'AbortError'}); if (error.superResult) cancelled.superResult = error.superResult; throw cancelled; }
       throw error;
     }).finally(() => { this.controllers.delete(id); this.running.delete(id); });
@@ -379,8 +378,15 @@ export class SuperImageService {
     if (output.handle) { try { await output.save(); } catch (failure) { result.manifestError = failure.message; } }
     actual.superResult = clone(result); return actual;
   }
-  preparePostprocess(options = {}) { return this.job(options.signal, signal => this.postprocess.prepare({...options, signal})); }
-  executePostprocess(options = {}) { return this.job(options.signal, signal => this.postprocess.execute({...options, signal})); }
+  // The postprocessor tracks its own jobs and dispose() waits for them.
+  preparePostprocess(options = {}) {
+    if (this.disposed) return Promise.reject(fail('STOPPED', 'Super 服务已停止'));
+    return this.postprocess.prepare(options);
+  }
+  executePostprocess(options = {}) {
+    if (this.disposed) return Promise.reject(fail('STOPPED', 'Super 服务已停止'));
+    return this.postprocess.execute(options);
+  }
   release({inspectionId, planId, buildId, postprocessId} = {}) { const a = inspectionId ? this.inspections.delete(inspectionId) : false, b = planId ? this.plans.delete(planId) : false, c = this.postprocess.release({buildId, postprocessId}).released; return {released: a || b || c}; }
   async dispose() { this.disposed = true; this.inspections.clear(); this.plans.clear(); for (const controller of this.controllers.values()) controller.abort(); await Promise.allSettled([this.postprocess.dispose(), ...this.running.values()]); }
 }

@@ -144,9 +144,45 @@ test('late cancellation after the last actual operation preserves complete statu
   const result = await f.execute(plan, {signal: controller.signal, onProgress: event => { if (event.phase === 'postprocess-item-complete' && event.completed === event.total) controller.abort(); }}); assert.equal(result.status, 'complete'); assert.equal(result.movedCount, 2);
 });
 
-test('same receipt has one executor and dispose cancels jobs without leaving receipt authorization', async t => {
-  const f = await fixture(t), plan = await f.prepare(); let second, disposing;
-  const first = f.execute(plan, {onProgress: event => { if (event.phase === 'postprocess-before-item' && !second) { second = f.execute(plan).catch(error => error); disposing = f.service.dispose(); } }});
-  await assert.rejects(first, {code: 'SUPER_POSTPROCESS_CANCELLED'}); assert.ok(['SUPER_POSTPROCESS_CANCELLED', 'SUPER_POSTPROCESS_BUSY', 'SUPER_IMAGE_STOPPED'].includes((await second).code)); await disposing;
-  assert.equal(f.service.running.size, 0); assert.equal(f.service.controllers.size, 0); assert.equal(f.service.postprocess.receipts.size, 0); assert.equal(f.service.postprocess.plans.size, 0); assert.equal(f.service.postprocess.running.size, 0);
+test('pre-aborted review and execution preserve the build receipt and plan', async t => {
+  const f = await fixture(t);
+  const signal = AbortSignal.abort();
+  const cancelled = {name: 'AbortError', code: 'SUPER_POSTPROCESS_CANCELLED'};
+  await assert.rejects(f.prepare({signal}), cancelled);
+  const plan = await f.prepare();
+  await assert.rejects(f.execute(plan, {signal}), cancelled);
+  assert.equal(await exists(f.systemPath), true);
+  assert.equal((await f.execute(plan)).status, 'complete');
+});
+
+test('dispose cancels running and queued postprocessing before either can delete the first item', async t => {
+  const f = await fixture(t);
+  const plan = await f.prepare();
+  const cancelled = {name: 'AbortError', code: 'SUPER_POSTPROCESS_CANCELLED'};
+  let queued, disposing;
+  const first = f.execute(plan, {onProgress(event) {
+    if (event.phase === 'postprocess-before-item' && !queued) {
+      queued = f.execute(plan).catch(error => error);
+      disposing = f.service.dispose();
+    }
+  }});
+  await assert.rejects(first, error => {
+    assert.equal(error.code, cancelled.code);
+    assert.equal(error.postprocessResult.status, 'cancelled');
+    assert.equal(error.postprocessResult.deletedCount, 0);
+    return true;
+  });
+  const queuedError = await queued;
+  assert.equal(queuedError?.name, cancelled.name);
+  assert.equal(queuedError.code, cancelled.code);
+  await disposing;
+  assert.equal(await exists(f.systemPath), true);
+  assert.equal(f.service.running.size, 0);
+  assert.equal(f.service.controllers.size, 0);
+  assert.equal(f.service.postprocess.receipts.size, 0);
+  assert.equal(f.service.postprocess.plans.size, 0);
+  assert.equal(f.service.postprocess.running.size, 0);
+  assert.equal(f.service.postprocess.controllers.size, 0);
+  await assert.rejects(f.prepare(), {code: 'SUPER_IMAGE_STOPPED'});
+  await assert.rejects(f.execute(plan), {code: 'SUPER_IMAGE_STOPPED'});
 });
