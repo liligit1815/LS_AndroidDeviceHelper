@@ -32,7 +32,7 @@ Durable UI decisions from browser annotations:
 
 - NX809J hardware evidence (2026-09-22): after controlled identity-checked ADB→EDL transitions from an empty EDL baseline, this sample consistently returned EDL CID `046A`. QIL `1.2.4-lsadh.3` completed the real Firehose queries and returned UFS with all six LUNs at 4096-byte blocks. The explicit NX809J `edlChipIds` rule is traced in `docs/edl-nx809j-validation-1.0.8.md`; it is not an Android SoC ID mapping or a claim that this CID uniquely identifies the model. Preserve storage matching and complete-geometry gates. Other models must not inherit this identity rule.
 
-- The user authorized R5 production implementation on 2026-09-10. R5 is the accepted production interface, with all pages backed by real services; the current version comes from package.json. The earlier prototype-acceptance gate is satisfied for this work. Keep the standalone mock preview separate. Support Magisk, KernelSU and APatch; open module WebUI through the phone manager; support full OTA Payload only. The 1.0.5 implementation history is in docs/r5-production-progress.md; use README.md, CHANGELOG.md and the latest dated validation record for current status.
+- Keep the standalone mock preview separate from the R5 production interface. Support Magisk, KernelSU and APatch, open module WebUI through the phone manager, and support full OTA Payload extraction. The 1.0.5 validation scope is recorded in `docs/r5-release-validation.md`.
 
 - R5 annotations (2026-09-10): replace File Transfer with File Management inside ADB, using a device-directory explorer with path navigation, file list, selection, import and export. Add Software Management for installed-device apps; move APK installation inside that area and remove the top-level APK tab. These flows are implemented in the accepted R5 production UI; the independent prototype remains simulated.
 
@@ -48,6 +48,6 @@ Durable UI decisions from browser annotations:
 - Keep the top-right control region aligned to the task rail and drive both expanded widths from the same layout token.
 - The task rail collapses toward the right and restores from the compact rail without losing the current task state.
 - Do not expose 投屏 as a standalone primary-navigation item. Keep the full scrcpy entry inside the ADB workspace; the device overview may retain a high-frequency start/stop shortcut.
-- Windows installation must automatically stage and install the bundled signed ADB, Fastboot and QIL-compatible 9008 drivers with Windows administrator authorization. Report cancellation, failure and required reboots explicitly. In particular, cover Fastboot hardware ID USB\VID_18D1&PID_D00D. Do not represent a missing-driver USB interface as an online Fastboot device.
+- Report OPLUS driver installation cancellation, failure and required reboots explicitly. Do not represent a missing-driver USB interface as an online Fastboot device, including hardware ID USB\VID_18D1&PID_D00D.
 
 Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` intact so the same local prototype can be handed to Sites. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.

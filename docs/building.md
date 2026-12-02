@@ -14,7 +14,9 @@ npm run dev
 
 默认界面由 `index.html` → `src/main.jsx` → `src/production/App.jsx` 加载；没有桌面桥接时不会操作设备。`prototype.html` 是独立模拟原型。`production.html` 保留给正式界面的开发检查脚本。
 
-`npm test` 自动先构建网页，以便验证 Sites 输出；`npm run test:core` 可单独执行核心测试。`npm test` 中需要真实二进制或安装包的检查会明确显示 `SKIP` 和缺失路径，不计为通过。普通解析、权限保护、任务、接口和模拟服务测试仍执行。旧界面的字符串检查已随不再使用的 `src/App.jsx`、`src/styles.css` 退出仓库；正式界面的检查使用现有 `scripts/check-r5-ui.cjs`、原型隔离测试及正式业务逻辑测试。
+`npm test` 先构建网页，再运行核心测试和 Sites 输出检查。`npm run test:core` 可单独执行核心测试。缺少真实二进制或安装包时，相应检查显示 `SKIP` 和缺失路径。解析、权限、任务、IPC 和模拟服务测试可在仅安装 npm 依赖的环境中执行。
+
+QFIL 镜像路径和工具目录迁移测试会在临时目录创建符号链接。在 Windows 上运行这些用例需要当前进程具有创建符号链接的权限。若日志显示 `EPERM: operation not permitted, symlink`，测试在准备样本时就已中止。
 
 ## Windows 打包输入
 
@@ -62,7 +64,3 @@ try { npm test } finally { Remove-Item Env:LSADH_REQUIRE_RESOURCES }
 ```
 
 严格模式下，缺失外部资源会导致相应测试失败。资源检查不会把缺少设备实测当作已验证；真实刷写、驱动安装和升级仍须按发布记录的范围单独验收。
-
-## 源码清理后的目录
-
-2026-09-23 整理后，原 `ui-prototype/` 内容提升为仓库根目录；机型矩阵合并到 `docs/`，生成脚本也只在仓库内写入文档。旧截图、安装包、原始手机记录及参考备份退出源码目录。历史文档中保留的 `release/...` 路径描述原验证时的输出位置，仓库不附带这些历史附件。
